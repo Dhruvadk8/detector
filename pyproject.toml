@@ -11,8 +11,8 @@ dependencies = [
     "Flask-WTF==1.2.1",
     "email-validator==2.1.0.post1",
     "Werkzeug==3.0.1",
-    "numpy==1.26.4"
+    "numpy==1.26.4",
+    "opencv-python-headless==4.9.0.80"
 ]
-
 [tool.vercel]
 entrypoint = "backend.app:app"
