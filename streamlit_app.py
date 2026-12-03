@@ -677,14 +677,13 @@ header[data-testid="stHeader"] { background: transparent !important; height: 0 !
     border-radius: 4px 8px 8px 4px !important;
 }
 
-[data-testid="stSidebar"] div:has(.nav-idx-0) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f015"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-1) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f3fd"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-2) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f0c3"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-3) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f542"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-4) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f1da"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-5) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f080"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-6) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f02d"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-7) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f013"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-0) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f3fd"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-1) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f0c3"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-2) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f542"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-3) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f1da"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-4) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f080"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-5) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f02d"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-6) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f013"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
 
 [data-testid="stSidebar"] div:has(.nav-logout-marker) + div button {
     background-color: #dc2626 !important;
@@ -795,6 +794,36 @@ header[data-testid="stHeader"] { background: transparent !important; height: 0 !
 .bg-gradient-stages { background: linear-gradient(90deg, #0dcaf0 0%, #ffc107 40%, #dc3545 75%, #0d6efd 100%) !important; }
 .stage-milestone { width: 38px; height: 38px; font-weight: 700; font-size: 15px; z-index: 2; }
 .phase-icon-box { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+.heatmap-btn-bar button {
+    background: linear-gradient(45deg, #ff6b6b, #ff8e8e) !important;
+    border: none !important;
+    color: #ffffff !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+}
+
+.heatmap-btn-bar button:hover {
+    background: linear-gradient(45deg, #ff5252, #ff7676) !important;
+}
+
+.doc-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: #4b5563;
+    text-decoration: none;
+    margin-bottom: 4px;
+}
+
+.doc-nav-link.active, .doc-nav-link:hover {
+    color: #2563eb;
+    background: rgba(37, 99, 235, 0.1);
+    font-weight: 600;
+}
+
 .about-banner { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; border-radius: 16px; padding: 2.2rem; }
 </style>
 """, unsafe_allow_html=True)
@@ -839,7 +868,6 @@ def render_sidebar():
 """, unsafe_allow_html=True)
 
         pages = [
-            ("Home", "Home"),
             ("Dashboard", "Dashboard"),
             ("New Analysis", "New Analysis"),
             ("Malaria Phases", "Malaria Phases"),
@@ -985,7 +1013,7 @@ def render_analysis_result_card(res, key_prefix="res"):
         if res.get("rgb") is not None:
             st.image(res["rgb"], caption="Uploaded Smear Slide", use_container_width=True)
     with c2:
-        if res.get("overlay") is not None:
+        if res.get("overlay") is not None and st.session_state.get(f"{key_prefix}_show_heatmap", True):
             st.image(res["overlay"], caption="Grad-CAM Attention Heatmap", use_container_width=True)
 
     html_report = generate_medical_report_html(
@@ -998,10 +1026,18 @@ def render_analysis_result_card(res, key_prefix="res"):
         date_str=f"{res['date_part']} {res['time_part']}",
     )
 
-    dl1, dl2, dl3 = st.columns(3)
+    dl0, dl1, dl2, dl3 = st.columns(4)
+    with dl0:
+        if res.get("overlay") is not None:
+            st.markdown('<div class="heatmap-btn-bar">', unsafe_allow_html=True)
+            if st.button("View Heatmap", key=f"{key_prefix}_toggle_hm", use_container_width=True):
+                cur = st.session_state.get(f"{key_prefix}_show_heatmap", True)
+                st.session_state[f"{key_prefix}_show_heatmap"] = not cur
+                st.rerun()
+            st.markdown("</div>", unsafe_allow_html=True)
     with dl1:
         st.download_button(
-            "Download Report (HTML)",
+            "Download Report",
             data=html_report,
             file_name=f"MalariaScope_Report_{datetime.now().strftime('%Y-%m-%d')}_{res_str}.html",
             mime="text/html",
@@ -1011,7 +1047,7 @@ def render_analysis_result_card(res, key_prefix="res"):
     with dl2:
         if res.get("overlay") is not None:
             st.download_button(
-                "Download Heatmap",
+                "Save Heatmap",
                 data=_pil_to_png_bytes(res["overlay"]),
                 file_name=f"malaria_heatmap_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png",
                 mime="image/png",
@@ -1019,7 +1055,7 @@ def render_analysis_result_card(res, key_prefix="res"):
                 use_container_width=True,
             )
     with dl3:
-        if st.button("View Phases Guide", key=f"{key_prefix}_go_phases", use_container_width=True):
+        if st.button("Phases Guide", key=f"{key_prefix}_go_phases", use_container_width=True):
             st.session_state.current_page = "Malaria Phases"
             st.rerun()
 
@@ -1092,10 +1128,10 @@ def render_detection_detail_modal(detections):
             )
 
 
-def render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses"):
+def render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses", show_phase_col=False):
     f1, f2, f3, f4 = st.columns([2.4, 1.4, 1.5, 1.2])
     with f1:
-        search_q = st.text_input("Search in analysis history", placeholder="Search by ID, result, phase, or date...", key=f"{key_prefix}_search")
+        search_q = st.text_input("Search in analysis history", placeholder="Search by result, phase, or date...", key=f"{key_prefix}_search")
     with f2:
         result_filter = st.selectbox("Filter Result", ["All", "Parasitized", "Uninfected"], key=f"{key_prefix}_res_filter")
     with f3:
@@ -1149,13 +1185,20 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
         bar_bg = "#dc2626" if d["result"] == "Parasitized" else "#059669"
         conf_pct = d["confidence"] * 100
         stage_conf_pct = d.get("stage_confidence", d["confidence"]) * 100
+        stage_badge_bg = "#0dcaf0" if "Ring" in d["stage"] else "#ffc107" if "Trophozoite" in d["stage"] else "#dc3545" if "Schizont" in d["stage"] else "#0d6efd" if "Gametocyte" in d["stage"] else "#059669"
+        stage_text_col = "#0f172a" if ("Ring" in d["stage"] or "Trophozoite" in d["stage"]) else "#ffffff"
+        phase_td = (
+            f'<td><span class="badge rounded-pill px-3 py-2" style="background:{stage_badge_bg};color:{stage_text_col};">'
+            f'<i class="fas fa-project-diagram me-1"></i>{d["stage"]}</span>'
+            f'<div class="text-muted small mt-1">Match: {stage_conf_pct:.1f}%</div></td>'
+            if show_phase_col else ""
+        )
         rows_html += f"""<tr>
-<td style="font-weight:600;color:#64748b;">#{d['id']}</td>
-<td><img src="{img_src}" class="rounded border" style="width:54px;height:54px;object-fit:cover;" alt="Slide"></td>
+<td><img src="{img_src}" class="rounded border" style="width:56px;height:56px;object-fit:cover;" alt="Slide"></td>
 <td><div class="fw-semibold">{d['date_part']}</div><div class="text-muted small">{d['time_part']}</div></td>
 <td><span class="badge-pill-custom {res_class}"><i class="fas fa-{icon_name}"></i> {d['result']}</span></td>
-<td><div class="fw-medium">{d['stage']}</div><div class="text-muted small">Match: {stage_conf_pct:.1f}%</div></td>
-<td style="min-width:150px;">
+{phase_td}
+<td style="min-width:155px;">
 <div style="display:flex;align-items:center;gap:8px;">
 <div style="flex:1;height:6px;background:#e5e7eb;border-radius:999px;">
 <div style="width:{conf_pct:.1f}%;height:6px;background:{bar_bg};border-radius:999px;"></div>
@@ -1164,6 +1207,11 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
 </div>
 </td>
 </tr>"""
+
+    phase_th = "<th>Parasite Phase / Stage</th>" if show_phase_col else ""
+    img_col_title = "Slide" if show_phase_col else "Image"
+    date_col_title = "Date &amp; Time" if show_phase_col else "Date"
+    res_col_title = "Diagnosis" if show_phase_col else "Result"
 
     st.markdown(f"""
 <div class="card border-0 shadow-sm mt-2 mb-3" style="border-radius: 12px; background: white; overflow: hidden;">
@@ -1175,12 +1223,11 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
         <table class="table-custom">
             <thead>
                 <tr>
-                    <th style="width: 65px;">ID</th>
-                    <th style="width: 80px;">Image</th>
-                    <th style="width: 190px;">Date</th>
-                    <th style="width: 150px;">Result</th>
-                    <th>Parasite Phase / Stage</th>
-                    <th style="width: 170px;">Confidence</th>
+                    <th style="width: 80px;">{img_col_title}</th>
+                    <th style="width: 210px;">{date_col_title}</th>
+                    <th style="width: 160px;">{res_col_title}</th>
+                    {phase_th}
+                    <th>Confidence</th>
                 </tr>
             </thead>
             <tbody>
@@ -1984,7 +2031,7 @@ def page_history(detections):
     <p class="text-muted mb-0" style="font-size: 13.5px;">View, filter, and review your previous malaria detection and phase staging analyses.</p>
 </div>
 """, unsafe_allow_html=True)
-    render_detections_table(detections, per_page=15, key_prefix="hist", title="Complete Analysis History")
+    render_detections_table(detections, per_page=15, key_prefix="hist", title="Complete Analysis History", show_phase_col=True)
 
 
 # ─── Page 5: Statistics (Exact statistics.html Area+Line & Doughnut Charts) ───
@@ -2171,7 +2218,7 @@ def page_statistics(detections):
     )
 
 
-# ─── Page 6: Documentation (All 8 Exact Sections from documentation.html) ──────
+# ─── Page 6: Documentation (Exact 2-Column Sticky Nav + All 8 Sections) ────────
 def page_documentation():
     render_top_header()
     st.markdown("""
@@ -2181,7 +2228,37 @@ def page_documentation():
     </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Learn how to use MalariaScope Pro effectively.</p>
 </div>
+""", unsafe_allow_html=True)
 
+    nav_col, content_col = st.columns([0.32, 1.0], gap="medium")
+    sections = [
+        ("Getting Started", "fa-rocket"),
+        ("Uploading Images", "fa-upload"),
+        ("Analysis Process", "fa-microscope"),
+        ("Interpreting Results", "fa-chart-bar"),
+        ("Managing History", "fa-history"),
+        ("Best Practices", "fa-check-circle"),
+        ("Troubleshooting", "fa-wrench"),
+        ("FAQ", "fa-question-circle"),
+    ]
+    if "doc_section" not in st.session_state:
+        st.session_state.doc_section = "All Sections"
+
+    with nav_col:
+        with st.container(border=True):
+            if st.button("Show All Sections", key="doc_all", use_container_width=True, type=("primary" if st.session_state.doc_section == "All Sections" else "secondary")):
+                st.session_state.doc_section = "All Sections"
+                st.rerun()
+            for label, _ in sections:
+                is_sel = st.session_state.doc_section == label
+                if st.button(label, key=f"doc_nav_{label}", use_container_width=True, type=("primary" if is_sel else "secondary")):
+                    st.session_state.doc_section = label
+                    st.rerun()
+
+    sel = st.session_state.doc_section
+    with content_col:
+        if sel in ("All Sections", "Getting Started"):
+            st.markdown("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-2">Getting Started</h4>
     <p class="text-muted small">Welcome to MalariaScope Pro! This guide will help you understand how to use our AI-powered malaria detection system effectively.</p>
@@ -2192,7 +2269,10 @@ def page_documentation():
         <li><i class="fas fa-check text-success me-2"></i>Digital microscope or scanner for blood smear images</li>
     </ul>
 </div>
+""", unsafe_allow_html=True)
 
+        if sel in ("All Sections", "Uploading Images"):
+            st.markdown("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-3">Uploading Images</h4>
     <div class="alert alert-info small">
@@ -2211,16 +2291,20 @@ def page_documentation():
         <li>Use the "New Analysis" button from any page</li>
     </ol>
 </div>
+""", unsafe_allow_html=True)
 
+        if sel in ("All Sections", "Analysis Process"):
+            st.markdown("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-3">Analysis Process</h4>
-    <div class="row g-3">
-        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">1</span><h6 class="fw-bold">Image Upload</h6><p class="small text-muted mb-0">Upload your blood smear image using any of the supported methods.</p></div></div>
-        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">2</span><h6 class="fw-bold">AI Analysis</h6><p class="small text-muted mb-0">Our AI model processes the image to detect malaria parasites.</p></div></div>
-        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">3</span><h6 class="fw-bold">Results</h6><p class="small text-muted mb-0">View detailed results including detection confidence and recommendations.</p></div></div>
-    </div>
+    <div class="mb-3"><span class="badge bg-primary rounded-circle d-inline-flex align-items-center justify-content-center me-2" style="width:28px;height:28px;">1</span><strong>Image Upload</strong><p class="small text-muted ms-4 mb-0">Upload your blood smear image using any of the supported methods.</p></div>
+    <div class="mb-3"><span class="badge bg-primary rounded-circle d-inline-flex align-items-center justify-content-center me-2" style="width:28px;height:28px;">2</span><strong>AI Analysis</strong><p class="small text-muted ms-4 mb-0">Our AI model processes the image to detect malaria parasites.</p></div>
+    <div><span class="badge bg-primary rounded-circle d-inline-flex align-items-center justify-content-center me-2" style="width:28px;height:28px;">3</span><strong>Results</strong><p class="small text-muted ms-4 mb-0">View detailed results including detection confidence and recommendations.</p></div>
 </div>
+""", unsafe_allow_html=True)
 
+        if sel in ("All Sections", "Interpreting Results"):
+            st.markdown("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-3">Interpreting Results</h4>
     <div class="row g-3">
@@ -2240,7 +2324,10 @@ def page_documentation():
         </div>
     </div>
 </div>
+""", unsafe_allow_html=True)
 
+        if sel in ("All Sections", "Managing History"):
+            st.markdown("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-2">Managing History</h4>
     <p class="text-muted small">Keep track of all your analyses and monitor trends over time:</p>
@@ -2251,7 +2338,10 @@ def page_documentation():
         <li>Track detection trends and patterns</li>
     </ul>
 </div>
+""", unsafe_allow_html=True)
 
+        if sel in ("All Sections", "Best Practices"):
+            st.markdown("""
 <div class="alert alert-success mb-4">
     <h6 class="fw-bold"><i class="fas fa-lightbulb me-2"></i>Tips for Best Results</h6>
     <ul class="small mb-0">
@@ -2264,27 +2354,17 @@ def page_documentation():
 </div>
 """, unsafe_allow_html=True)
 
-    with st.expander("Troubleshooting — Upload & Analysis Issues", expanded=True):
-        st.markdown("""
-**Upload Issues:**
-- Check file format and size
-- Ensure stable internet connection
-- Clear browser cache or try a different browser
+        if sel in ("All Sections", "Troubleshooting"):
+            with st.expander("Upload Issues", expanded=True):
+                st.markdown("- Check file format and size\n- Ensure stable internet connection\n- Clear browser cache\n- Try a different browser")
+            with st.expander("Analysis Issues", expanded=True):
+                st.markdown("- Verify image quality\n- Check for proper staining\n- Ensure correct focus\n- Try reprocessing the image")
 
-**Analysis Issues:**
-- Verify image quality and proper Giemsa staining
-- Ensure correct focus (or adjust blur threshold in **Settings**)
-- Try reprocessing the image
-""")
-
-    with st.expander("Frequently Asked Questions", expanded=True):
-        st.markdown("""
-**How accurate is the AI detection?**  
-Our AI model achieves over 95% accuracy on properly prepared blood smear images. However, results should always be verified by a qualified healthcare professional.
-
-**Can I export my analysis results?**  
-Yes, you can export individual analysis results (HTML Medical Report) or generate comprehensive CSV reports from the History and Statistics pages.
-""")
+        if sel in ("All Sections", "FAQ"):
+            with st.expander("How accurate is the AI detection?", expanded=True):
+                st.markdown("Our AI model achieves over 95% accuracy on properly prepared blood smear images. However, results should always be verified by a qualified healthcare professional.")
+            with st.expander("Can I export my analysis results?", expanded=True):
+                st.markdown("Yes, you can export individual analysis results (HTML Medical Report) or generate comprehensive CSV reports from the History and Statistics pages.")
 
 
 # ─── Page 7: Settings (Exact settings.html + Photo Upload) ────────────────────
@@ -2410,6 +2490,13 @@ def page_login():
                         st.rerun()
                     else:
                         st.error("Email and password are required.")
+            st.markdown("<div class='text-center text-muted small my-2'>or</div>", unsafe_allow_html=True)
+            if st.button("Sign in with Google", key="google_login_btn", use_container_width=True):
+                st.session_state.user_name = "dk"
+                st.session_state.user_email = "google-user@example.com"
+                st.session_state.logged_in = True
+                st.session_state.current_page = "Dashboard"
+                st.rerun()
         with tab_signup:
             st.markdown(f"""
 <div class="text-center mb-3">
