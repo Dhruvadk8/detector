@@ -381,9 +381,100 @@ def classify_phase(bgr, heatmap=None, is_parasitized=True):
         return PHASE_METADATA["ring"]["name"], 0.92, PHASE_METADATA["ring"]
 
 
+def _load_face_cascade():
+    try:
+        path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+        if os.path.exists(path):
+            return cv2.CascadeClassifier(path)
+    except Exception:
+        pass
+    return None
+
+
+def validate_blood_smear_bgr(bgr):
+    """
+    Validate that an uploaded image resembles a Giemsa/Wright-stained blood smear slide
+    (or segmented single erythrocyte crop) rather than portraits, general photos, scenes, or blank graphics.
+    """
+    if bgr is None or bgr.size == 0:
+        return False, "Empty or unreadable image."
+    h, w = bgr.shape[:2]
+    if min(h, w) < 32:
+        return False, "Image resolution is too small for blood smear analysis."
+
+    scale = min(1.0, 512.0 / max(h, w))
+    img = cv2.resize(bgr, (max(32, int(w * scale)), max(32, int(h * scale)))) if scale < 1.0 else bgr
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    b, g, r = cv2.split(img)
+
+    if float(np.std(gray)) < 5.0:
+        return False, "Image appears blank or uniform. Please upload a stained blood smear microscopy image."
+
+    face_cascade = _load_face_cascade()
+    if face_cascade is not None and min(gray.shape) >= 80:
+        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=6, minSize=(36, 36))
+        if len(faces) > 0:
+            return False, "Non-microscopic photo detected (human face). Please upload only microscopic blood smear slide images."
+
+    fg = gray > 20
+    if float(np.mean(fg)) < 0.15:
+        return False, "Image is mostly black with insufficient cellular region. Please upload a valid blood smear slide."
+
+    fg_hsv = hsv[fg]
+    fg_r = r[fg].astype(int)
+    fg_g = g[fg].astype(int)
+    fg_b = b[fg].astype(int)
+
+    sat_mean = float(fg_hsv[:, 1].mean())
+    val_mean = float(fg_hsv[:, 2].mean())
+    hi_sat = float(np.mean(fg_hsv[:, 1] > 165))
+    dk_fg = float(np.mean((gray > 20) & (gray < 80)))
+    green_dom = float(np.mean((fg_g > fg_r + 24) & (fg_g > fg_b + 18) & (fg_hsv[:, 1] > 55)))
+    blue_dom = float(np.mean((fg_b > fg_r + 40) & (fg_b > fg_g + 20) & (fg_hsv[:, 1] > 55)))
+    br_bg = float(np.mean((gray > 140) & (hsv[:, :, 1] < 85)))
+    blk_bg = float(np.mean(gray <= 20))
+
+    if hi_sat > 0.15 or sat_mean > 115.0:
+        return False, "Color profile does not match a stained microscopic blood smear. Please upload a valid blood smear slide image."
+    if dk_fg > 0.16:
+        return False, "Image contains dark scene/object regions inconsistent with a microscopic blood smear. Please upload a blood smear slide."
+    if green_dom > 0.18 or blue_dom > 0.18:
+        return False, "Image colors do not match stained erythrocytes or plasma. Please upload a microscopic blood smear slide image."
+    if val_mean < 125.0:
+        return False, "Image brightness/illumination is inconsistent with a brightfield or segmented RBC blood smear."
+
+    is_brightfield = br_bg >= 0.45
+    is_nih_cell = blk_bg >= 0.10 and float(np.mean(fg_r >= fg_g - 5)) >= 0.65 and float(np.mean(fg_r)) >= 110.0
+    if not (is_brightfield or is_nih_cell):
+        return False, "Image does not resemble a microscopic blood smear slide or isolated red blood cell image."
+
+    return True, "Valid blood smear"
+
+
 def run_analysis(pil_img, check_blur=True, blur_threshold=50.0):
     rgb = np.asarray(pil_img.convert("RGB"))
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+    is_smear, smear_reason = validate_blood_smear_bgr(bgr)
+    if not is_smear:
+        now = datetime.now()
+        return {
+            "result": "Invalid Image",
+            "confidence": 0.0,
+            "blur_score": 0.0,
+            "stage_name": "Not a Blood Smear",
+            "stage_conf": 0.0,
+            "stage_info": None,
+            "rgb": rgb,
+            "overlay": None,
+            "b64": _encode_rgb_thumbnail_b64(pil_img, size=(224, 224)),
+            "heatmap_b64": "",
+            "date_part": now.strftime("%B %d, %Y"),
+            "time_part": now.strftime("%I:%M %p"),
+            "iso_month": now.strftime("%Y-%m"),
+            "message": smear_reason,
+        }
 
     if check_blur:
         is_blurry, blur_score = check_blurry_bgr(bgr, threshold=blur_threshold)
@@ -613,7 +704,7 @@ html, body, .stApp {{
 
 {hide_sidebar_css}
 
-footer, #MainMenu {{ display: none !important; }}
+footer, #MainMenu, [data-testid="stToolbar"], [data-testid="stDecoration"] {{ display: none !important; }}
 header[data-testid="stHeader"] {{ background: transparent !important; height: 0 !important; }}
 
 .block-container {{
@@ -911,7 +1002,7 @@ def render_top_header():
 
 
 def record_new_detection(res):
-    if res["result"] == "Uncertain":
+    if res["result"] in ("Uncertain", "Invalid Image"):
         return
     detections = st.session_state["session_detections"]
     next_id = max([d["id"] for d in detections], default=0) + 1
@@ -941,7 +1032,15 @@ def render_analysis_result_card(res, key_prefix="res"):
     stage_conf = res.get("stage_conf", conf)
     stage_info = res.get("stage_info", PHASE_METADATA["healthy"])
 
+    if res_str == "Invalid Image":
+        if res.get("rgb") is not None:
+            st.image(res["rgb"], width=220)
+        st.error(f"**Invalid Image — Not a Blood Smear:** {res.get('message', 'Please upload a valid microscopic blood smear image.')}")
+        return
+
     if res_str == "Uncertain":
+        if res.get("rgb") is not None:
+            st.image(res["rgb"], width=220)
         st.warning(res.get("message", "Image too blurry for reliable analysis."))
         return
 

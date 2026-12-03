@@ -303,6 +303,16 @@
             
             window.currentAnalysisData = data;
             resultContainer.style.display = 'block';
+            if (data.result === 'Invalid Image' || data.result === 'Uncertain') {
+                const isInvalid = data.result === 'Invalid Image';
+                resultContainer.innerHTML = `<div class="alert ${isInvalid ? 'alert-danger' : 'alert-warning'}"><strong>${data.result}:</strong> ${data.message || ''}</div>`;
+                Swal.fire({
+                    icon: isInvalid ? 'error' : 'warning',
+                    title: isInvalid ? 'Invalid Image — Not a Blood Smear' : 'Image Blurry / Uncertain',
+                    text: data.message || 'Please upload a clear microscopic blood smear image.'
+                });
+                return;
+            }
             const isParasitized = data.result === 'Parasitized';
             const confidence = (data.confidence * 100).toFixed(1);
             const stageName = data.parasite_stage || (isParasitized ? 'Ring Stage (Early Trophozoite)' : 'Uninfected (Healthy Erythrocyte)');

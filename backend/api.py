@@ -169,6 +169,80 @@ def is_blurry(img_path, threshold=50.0):
         return False, 100.0
 
 
+_FACE_CASCADE = None
+
+
+def _get_face_cascade():
+    global _FACE_CASCADE
+    if _FACE_CASCADE is None:
+        try:
+            path = os.path.join(cv2.data.haarcascades, 'haarcascade_frontalface_default.xml')
+            if os.path.exists(path):
+                _FACE_CASCADE = cv2.CascadeClassifier(path)
+        except Exception:
+            pass
+    return _FACE_CASCADE
+
+
+def is_valid_blood_smear(img_path):
+    """Validate that an image looks like a stained blood smear slide rather than a portrait/scene."""
+    try:
+        bgr = cv2.imread(img_path)
+        if bgr is None or bgr.size == 0:
+            return False, "Empty or unreadable image."
+        h, w = bgr.shape[:2]
+        if min(h, w) < 32:
+            return False, "Image resolution is too small for blood smear analysis."
+
+        scale = min(1.0, 512.0 / max(h, w))
+        img = cv2.resize(bgr, (max(32, int(w * scale)), max(32, int(h * scale)))) if scale < 1.0 else bgr
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+        b, g, r = cv2.split(img)
+
+        if float(np.std(gray)) < 5.0:
+            return False, "Image appears blank or uniform. Please upload a stained blood smear microscopy image."
+
+        fc = _get_face_cascade()
+        if fc is not None and min(gray.shape) >= 80:
+            faces = fc.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=6, minSize=(36, 36))
+            if len(faces) > 0:
+                return False, "Non-microscopic photo detected (human face). Please upload only microscopic blood smear slide images."
+
+        fg = gray > 20
+        if float(np.mean(fg)) < 0.15:
+            return False, "Image is mostly black with insufficient cellular region. Please upload a valid blood smear slide."
+
+        fg_hsv = hsv[fg]
+        fg_r, fg_g, fg_b = r[fg].astype(int), g[fg].astype(int), b[fg].astype(int)
+        sat_mean = float(fg_hsv[:, 1].mean())
+        val_mean = float(fg_hsv[:, 2].mean())
+        hi_sat = float(np.mean(fg_hsv[:, 1] > 165))
+        dk_fg = float(np.mean((gray > 20) & (gray < 80)))
+        green_dom = float(np.mean((fg_g > fg_r + 24) & (fg_g > fg_b + 18) & (fg_hsv[:, 1] > 55)))
+        blue_dom = float(np.mean((fg_b > fg_r + 40) & (fg_b > fg_g + 20) & (fg_hsv[:, 1] > 55)))
+        br_bg = float(np.mean((gray > 140) & (hsv[:, :, 1] < 85)))
+        blk_bg = float(np.mean(gray <= 20))
+
+        if hi_sat > 0.15 or sat_mean > 115.0:
+            return False, "Color profile does not match a stained microscopic blood smear. Please upload a valid blood smear slide image."
+        if dk_fg > 0.16:
+            return False, "Image contains dark scene/object regions inconsistent with a microscopic blood smear."
+        if green_dom > 0.18 or blue_dom > 0.18:
+            return False, "Image colors do not match stained erythrocytes or plasma. Please upload a microscopic blood smear slide."
+        if val_mean < 125.0:
+            return False, "Image illumination is inconsistent with a brightfield or segmented RBC blood smear."
+
+        is_brightfield = br_bg >= 0.45
+        is_nih_cell = blk_bg >= 0.10 and float(np.mean(fg_r >= fg_g - 5)) >= 0.65 and float(np.mean(fg_r)) >= 110.0
+        if not (is_brightfield or is_nih_cell):
+            return False, "Image does not resemble a microscopic blood smear slide or isolated red blood cell image."
+        return True, "Valid blood smear"
+    except Exception as e:
+        logger.error(f"Blood smear validation error: {e}")
+        return True, "Validation skipped"
+
+
 def generate_gradcam(model, img_array, class_index=0, layer_name=None):
     """Generate Grad-CAM heatmap to visualize model attention."""
     try:
@@ -451,6 +525,18 @@ def analyze():
         file.save(img_path)
         uploaded_image_url = f"/static/uploads/{temp_filename}"
         
+        is_smear, smear_reason = is_valid_blood_smear(img_path)
+        if not is_smear:
+            return jsonify({
+                'result': 'Invalid Image',
+                'invalid_image': True,
+                'confidence': 0.0,
+                'parasite_stage': 'Not a Blood Smear',
+                'stage_confidence': 0.0,
+                'image_url': uploaded_image_url,
+                'message': smear_reason
+            }), 200
+
         blurry, blur_score = is_blurry(img_path)
         if blurry:
             return jsonify({
@@ -586,6 +672,19 @@ def batch_analyze():
             file.save(img_path)
             uploaded_image_url = f"/static/uploads/{temp_filename}"
             
+            is_smear, smear_reason = is_valid_blood_smear(img_path)
+            if not is_smear:
+                results.append({
+                    'filename': clean_filename,
+                    'result': 'Invalid Image',
+                    'parasite_stage': 'Not a Blood Smear',
+                    'confidence': 0.0,
+                    'stage_confidence': 0.0,
+                    'image_url': uploaded_image_url,
+                    'message': smear_reason
+                })
+                continue
+
             blurry, _ = is_blurry(img_path)
             if blurry:
                 results.append({
