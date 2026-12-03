@@ -27,6 +27,12 @@ SEED_PATH = os.path.join(BASE_DIR, "backend", "data", "seed_detections.json")
 STATIC_IMG_DIR = os.path.join(BASE_DIR, "backend", "static", "images")
 STATIC_CSS_DIR = os.path.join(BASE_DIR, "backend", "static", "css")
 
+
+def render_html(html: str) -> None:
+    """Render raw HTML with stripped line indentation and no blank lines so CommonMark never parses tags as code blocks."""
+    cleaned = "\n".join(ln.lstrip() for ln in html.splitlines() if ln.strip())
+    st.markdown(cleaned, unsafe_allow_html=True)
+
 # ─── Phase Metadata (Exact match with backend/api.py) ─────────────────────────
 PHASE_METADATA = {
     "ring": {
@@ -584,7 +590,7 @@ def inject_full_css(is_logged_in=True, auth_view="home"):
 """
     bg_color = "#c5e7f8" if (not is_logged_in and auth_view == "home") else ("#f8fafc" if not is_logged_in else "#f3f4f6")
 
-    st.markdown(f"""
+    render_html(f"""
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -765,8 +771,8 @@ div:has(.act-red) + div button {{
     min-height: 32px !important;
 }}
 
-.heatmap-btn-bar button {{ background: linear-gradient(45deg, #ff6b6b, #ff8e8e) !important; border: none !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 600 !important; }}
-.heatmap-btn-bar button:hover {{ background: linear-gradient(45deg, #ff5252, #ff7676) !important; }}
+div:has(.heatmap-btn-marker) + div button {{ background: linear-gradient(45deg, #ff6b6b, #ff8e8e) !important; border: none !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 600 !important; }}
+div:has(.heatmap-btn-marker) + div button:hover {{ background: linear-gradient(45deg, #ff5252, #ff7676) !important; }}
 
 .table-custom {{ width: 100%; border-collapse: collapse; font-size: 13.5px; background: #ffffff; }}
 .table-custom th {{ background-color: #f8fafc; color: #374151; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; text-align: left; }}
@@ -780,7 +786,7 @@ div:has(.act-red) + div button {{
 .stage-milestone {{ width: 38px; height: 38px; font-weight: 700; font-size: 15px; z-index: 2; }}
 .phase-icon-box {{ width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }}
 </style>
-""", unsafe_allow_html=True)
+""")
 
 
 # ─── Shared UI Helpers ────────────────────────────────────────────────────────
@@ -835,12 +841,12 @@ def _select_nav_page(page_id):
 
 def render_sidebar():
     with st.sidebar:
-        st.markdown("""
+        render_html("""
 <div class="sidebar-logo">
     <i class="fas fa-microscope"></i>
     <h2>Malaria Detection</h2>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         pages = [
             ("Dashboard", "Dashboard"),
@@ -855,7 +861,7 @@ def render_sidebar():
         for idx, (display_name, page_id) in enumerate(pages):
             is_active = st.session_state.current_page == page_id
             active_cls = "nav-is-active" if is_active else ""
-            st.markdown(f'<span class="nav-idx-{idx} {active_cls}" style="display:none;"></span>', unsafe_allow_html=True)
+            render_html(f'<span class="nav-idx-{idx} {active_cls}" style="display:none;"></span>')
             st.button(
                 display_name,
                 key=f"nav_{page_id}",
@@ -864,7 +870,7 @@ def render_sidebar():
                 args=(page_id,),
             )
 
-        st.markdown('<span class="nav-logout-marker" style="display:none;"></span>', unsafe_allow_html=True)
+        render_html('<span class="nav-logout-marker" style="display:none;"></span>')
         st.button(
             "Logout",
             key="logout_btn",
@@ -887,7 +893,7 @@ def render_top_header():
     else:
         avatar_html = f'<div class="avatar-circle">{initials}</div>'
 
-    st.markdown(f"""
+    render_html(f"""
 <header class="dashboard-header">
     <div class="header-search">
         <i class="fas fa-search"></i>
@@ -901,7 +907,7 @@ def render_top_header():
         {avatar_html}
     </div>
 </header>
-""", unsafe_allow_html=True)
+""")
 
 
 def record_new_detection(res):
@@ -961,7 +967,7 @@ def render_analysis_result_card(res, key_prefix="res"):
             f"</div></div>"
         )
 
-    st.markdown(f"""
+    render_html(f"""
 <div class="p-3 rounded mb-3" style="background: {alert_bg}; border: 1px solid {alert_border};">
     <div class="d-flex align-items-center justify-content-between">
         <div>
@@ -987,7 +993,7 @@ def render_analysis_result_card(res, key_prefix="res"):
     <div class="small text-muted mb-1"><strong>Clinical Impact:</strong> {stage_info.get('clinical', '')}</div>
     <div class="small p-2 mt-2 rounded bg-light border"><strong><i class="fas fa-pills text-primary me-1"></i> Clinical Guidance:</strong> {stage_info.get('treatment', '')}</div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     if st.button("View Full Malaria Phases Guide", key=f"{key_prefix}_go_phases", use_container_width=True):
         st.session_state.current_page = "Malaria Phases"
@@ -1006,12 +1012,11 @@ def render_analysis_result_card(res, key_prefix="res"):
     dl0, dl1, dl2 = st.columns(3)
     with dl0:
         if res.get("overlay") is not None:
-            st.markdown('<div class="heatmap-btn-bar">', unsafe_allow_html=True)
+            render_html('<span class="heatmap-btn-marker" style="display:none;"></span>')
             if st.button("View Heatmap", key=f"{key_prefix}_toggle_hm", use_container_width=True):
                 cur = st.session_state.get(f"{key_prefix}_show_heatmap", False)
                 st.session_state[f"{key_prefix}_show_heatmap"] = not cur
                 st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
     with dl1:
         st.download_button(
             "Download Report",
@@ -1054,7 +1059,7 @@ def render_analysis_result_card(res, key_prefix="res"):
             st.markdown("**Share Diagnostic Report**")
             st.code(summary_text, language=None)
             mailto_url = f"mailto:?subject={quote(f'Malaria Diagnostic Report - {res_str}')}&body={quote(summary_text)}"
-            st.markdown(f'<a href="{mailto_url}" class="btn btn-outline-success btn-sm"><i class="fas fa-envelope me-2"></i>Email Diagnostic Summary</a>', unsafe_allow_html=True)
+            render_html(f'<a href="{mailto_url}" class="btn btn-outline-success btn-sm"><i class="fas fa-envelope me-2"></i>Email Diagnostic Summary</a>')
 
 
 def render_detection_detail_modal(detections):
@@ -1114,7 +1119,7 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
     with st.container(border=True):
         hdr1, hdr2, hdr3 = st.columns([3.5, 1.0, 1.0])
         with hdr1:
-            st.markdown(f"<h5 class='mb-0 pt-1 fw-semibold' style='color:#1e293b;'>{title}</h5>", unsafe_allow_html=True)
+            render_html(f"<h5 class='mb-0 pt-1 fw-semibold' style='color:#1e293b;'>{title}</h5>")
         with hdr2:
             st.download_button(
                 "Export",
@@ -1208,32 +1213,26 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
                 if b64_src:
                     st.image(base64.b64decode(b64_src), width=56)
             with dt_c:
-                st.markdown(f"<div class='fw-semibold' style='font-size:13.5px;'>{d['date_part']}</div><div class='text-muted small'>{d['time_part']}</div>", unsafe_allow_html=True)
+                render_html(f"<div class='fw-semibold' style='font-size:13.5px;'>{d['date_part']}</div><div class='text-muted small'>{d['time_part']}</div>")
             with res_c:
-                st.markdown(f'<span class="badge-pill-custom {res_class}"><i class="fas fa-{icon_name}"></i> {d["result"]}</span>', unsafe_allow_html=True)
+                render_html(f'<span class="badge-pill-custom {res_class}"><i class="fas fa-{icon_name}"></i> {d["result"]}</span>')
             if ph_c is not None:
                 with ph_c:
-                    st.markdown(
-                        f'<span class="badge rounded-pill px-2 py-1" style="background:{stage_badge_bg};color:{stage_text_col};font-size:11.5px;">'
+                    render_html(f'<span class="badge rounded-pill px-2 py-1" style="background:{stage_badge_bg};color:{stage_text_col};font-size:11.5px;">'
                         f'{d["stage"]}</span>'
-                        f'<div class="text-muted small mt-1">Match: {stage_conf_pct:.1f}%</div>',
-                        unsafe_allow_html=True,
-                    )
+                        f'<div class="text-muted small mt-1">Match: {stage_conf_pct:.1f}%</div>')
             with conf_c:
-                st.markdown(
-                    f"<div style='display:flex;align-items:center;gap:8px;padding-top:6px;'>"
+                render_html(f"<div style='display:flex;align-items:center;gap:8px;padding-top:6px;'>"
                     f"<div style='flex:1;height:6px;background:#e5e7eb;border-radius:999px;'>"
                     f"<div style='width:{conf_pct:.1f}%;height:6px;background:{bar_bg};border-radius:999px;'></div></div>"
-                    f"<span class='fw-semibold small'>{conf_pct:.1f}%</span></div>",
-                    unsafe_allow_html=True,
-                )
+                    f"<span class='fw-semibold small'>{conf_pct:.1f}%</span></div>")
             with b1:
-                st.markdown('<span class="act-blue" style="display:none;"></span>', unsafe_allow_html=True)
+                render_html('<span class="act-blue" style="display:none;"></span>')
                 if st.button("👁", key=f"{key_prefix}_v_{d['id']}", help="View Details", use_container_width=True):
                     st.session_state.selected_record_id = d["id"]
                     st.rerun()
             with b2:
-                st.markdown('<span class="act-blue" style="display:none;"></span>', unsafe_allow_html=True)
+                render_html('<span class="act-blue" style="display:none;"></span>')
                 rep_html = generate_medical_report_html(
                     result_str=d["result"],
                     confidence_float=d["confidence"],
@@ -1253,7 +1252,7 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
                     use_container_width=True,
                 )
             with b3:
-                st.markdown('<span class="act-red" style="display:none;"></span>', unsafe_allow_html=True)
+                render_html('<span class="act-red" style="display:none;"></span>')
                 if st.button("🗑", key=f"{key_prefix}_x_{d['id']}", help="Delete", use_container_width=True):
                     try_delete_sqlite_detection(d["id"])
                     st.session_state["session_detections"] = [x for x in detections if x["id"] != d["id"]]
@@ -1268,7 +1267,7 @@ def render_detections_table(detections, per_page=5, key_prefix="dash", title="Re
                     st.session_state[page_state_key] = curr_page - 1
                     st.rerun()
             with p_info:
-                st.markdown(f"<div class='text-center small text-muted pt-2'>Page {curr_page} / {total_pages}</div>", unsafe_allow_html=True)
+                render_html(f"<div class='text-center small text-muted pt-2'>Page {curr_page} / {total_pages}</div>")
             with p_next:
                 if st.button("Next", disabled=(curr_page >= total_pages), key=f"{key_prefix}_next_pg", use_container_width=True):
                     st.session_state[page_state_key] = curr_page + 1
@@ -1284,25 +1283,25 @@ def page_home():
     # Top sticky white navbar matching Image 1
     nav_brand, nav_home, nav_feat, nav_phases, nav_about, nav_contact, nav_login, nav_signup = st.columns([2.5, 0.7, 0.8, 1.0, 0.7, 0.8, 0.85, 0.95])
     with nav_brand:
-        st.markdown('<div class="home-brand pt-1"><i class="fas fa-microscope"></i><span>Malaria_Detection</span></div>', unsafe_allow_html=True)
+        render_html('<div class="home-brand pt-1"><i class="fas fa-microscope"></i><span>Malaria_Detection</span></div>')
     with nav_home:
-        st.markdown('<span class="home-nav-link-pink" style="display:none;"></span>', unsafe_allow_html=True)
+        render_html('<span class="home-nav-link-pink" style="display:none;"></span>')
         st.button("Home", key="hm_nav_home", use_container_width=True, on_click=_set_auth_view, args=("home",))
     with nav_feat:
-        st.markdown('<span class="home-nav-link-pink" style="display:none;"></span>', unsafe_allow_html=True)
-        st.markdown('<div class="pt-2 text-center"><a href="#features" style="color:#d7195f;font-weight:600;text-decoration:none;">Features</a></div>', unsafe_allow_html=True)
+        render_html('<span class="home-nav-link-pink" style="display:none;"></span>')
+        render_html('<div class="pt-2 text-center"><a href="#features" style="color:#d7195f;font-weight:600;text-decoration:none;">Features</a></div>')
     with nav_phases:
-        st.markdown('<span class="home-nav-link-pink" style="display:none;"></span>', unsafe_allow_html=True)
+        render_html('<span class="home-nav-link-pink" style="display:none;"></span>')
         st.button("Malaria Phases", key="hm_nav_phases", use_container_width=True, on_click=_login_demo, kwargs={"page": "Malaria Phases"})
     with nav_about:
-        st.markdown('<div class="pt-2 text-center"><a href="#about" style="color:#d7195f;font-weight:600;text-decoration:none;">About</a></div>', unsafe_allow_html=True)
+        render_html('<div class="pt-2 text-center"><a href="#about" style="color:#d7195f;font-weight:600;text-decoration:none;">About</a></div>')
     with nav_contact:
-        st.markdown('<div class="pt-2 text-center"><a href="#contact" style="color:#d7195f;font-weight:600;text-decoration:none;">Contact</a></div>', unsafe_allow_html=True)
+        render_html('<div class="pt-2 text-center"><a href="#contact" style="color:#d7195f;font-weight:600;text-decoration:none;">Contact</a></div>')
     with nav_login:
-        st.markdown('<span class="home-nav-btn-green" style="display:none;"></span>', unsafe_allow_html=True)
+        render_html('<span class="home-nav-btn-green" style="display:none;"></span>')
         st.button("Login", key="hm_login_btn", use_container_width=True, on_click=_set_auth_view, args=("login",))
     with nav_signup:
-        st.markdown('<span class="home-nav-btn-green" style="display:none;"></span>', unsafe_allow_html=True)
+        render_html('<span class="home-nav-btn-green" style="display:none;"></span>')
         st.button("Sign Up", key="hm_signup_btn", use_container_width=True, on_click=_set_auth_view, args=("signup",))
 
     # Hero Section matching Image 1 (hero-background.jpg + circular microscope icon + pink heading + buttons)
@@ -1316,7 +1315,7 @@ def page_home():
         if hero_img_b64 else ""
     )
 
-    st.markdown(f"""
+    render_html(f"""
 <div style="{hero_bg_style} min-height: 76vh; display:flex; align-items:center; justify-content:center; text-align:center; border-radius:8px; padding:40px 20px; margin-bottom:24px;">
     <div style="max-width:820px;">
         {hero_circle}
@@ -1330,7 +1329,7 @@ def page_home():
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     # Action bar directly under hero for instant navigation
     c_sp1, c_b1, c_b2, c_sp2 = st.columns([2, 1.5, 1.5, 2])
@@ -1339,7 +1338,7 @@ def page_home():
     with c_b2:
         st.button("OPEN DASHBOARD DEMO", use_container_width=True, key="hero_open_dash", on_click=_login_demo, kwargs={"page": "Dashboard"})
 
-    st.markdown("""
+    render_html("""
 <div id="features" style="padding:40px 20px;">
     <h2 class="text-center fw-bold mb-4" style="color:#d7195f;">Features</h2>
     <div class="row g-4">
@@ -1359,11 +1358,11 @@ def page_home():
         <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #0d6efd;"><span class="small fw-bold text-primary text-uppercase">Phase 4 (Sexual)</span><h5 class="fw-semibold mt-1">Gametocyte</h5><p class="small text-muted mb-0">Elongated crescent or banana-shaped sexual stage infectious to female Anopheles mosquitoes.</p></div></div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     # Demo section with th.jpeg
     demo_tag = f'<img src="data:image/jpeg;base64,{demo_img_b64}" class="img-fluid rounded shadow" style="max-height:260px;" alt="Blood cell demo">' if demo_img_b64 else ""
-    st.markdown(f"""
+    render_html(f"""
 <div id="try-demo-section" class="white-card mb-4" style="background:#cbe0f6;">
     <h2 class="text-center fw-bold mb-4" style="color:#d7195f;">Try Our Demo</h2>
     <div class="row align-items-center g-4">
@@ -1399,7 +1398,7 @@ def page_home():
         <li>Fast and responsive design</li>
     </ul>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     with st.expander("Privacy Policy & Terms and Conditions"):
         st.markdown("""
@@ -1420,7 +1419,7 @@ We respect your privacy and are committed to protecting your personal informatio
 5. **Modifications:** Terms may be updated at any time.
 """)
 
-    st.markdown("""
+    render_html("""
 <div id="contact" class="white-card mt-3" style="background:#0f172a;color:#ffffff;">
     <div class="row g-3 small">
         <div class="col-md-6">
@@ -1432,7 +1431,7 @@ We respect your privacy and are committed to protecting your personal informatio
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
 
 # ─── Login / Sign Up View (2nd Image Exact Match - login.html + auth.css) ─────
@@ -1446,15 +1445,15 @@ def page_auth(view="login"):
     _, card_col, _ = st.columns([1.2, 1.3, 1.2])
     with card_col:
         with st.container(border=True):
-            st.markdown('<span class="auth-card-marker" style="display:none;"></span>', unsafe_allow_html=True)
+            render_html('<span class="auth-card-marker" style="display:none;"></span>')
             if view == "login":
-                st.markdown(f"""
+                render_html(f"""
 <div class="text-center mb-3">
     {logo_html}
     <h2 class="fw-bold mb-1" style="color:#1e293b;font-size:1.75rem;">Welcome Back</h2>
     <p class="text-muted small mb-0">Sign in to continue to your dashboard</p>
 </div>
-""", unsafe_allow_html=True)
+""")
                 with st.form("login_form"):
                     email = st.text_input("Email Address", value=st.session_state.get("user_email", "dhruvakumarpattipati@gmail.com"), key="login_email_in")
                     password = st.text_input("Password", type="password", value="demo1234", key="login_pw_in")
@@ -1462,7 +1461,7 @@ def page_auth(view="login"):
                     with c_rem:
                         st.checkbox("Remember me", value=False, key="login_rem_cb")
                     with c_fgt:
-                        st.markdown("<div class='text-end pt-2'><a href='#' style='color:#2563eb;font-size:0.85rem;text-decoration:none;'>Forgot password?</a></div>", unsafe_allow_html=True)
+                        render_html("<div class='text-end pt-2'><a href='#' style='color:#2563eb;font-size:0.85rem;text-decoration:none;'>Forgot password?</a></div>")
                     if st.form_submit_button("Sign In", type="primary", use_container_width=True):
                         if email.strip() and password:
                             st.session_state.user_email = email.strip()
@@ -1472,7 +1471,7 @@ def page_auth(view="login"):
                         else:
                             st.error("Email and password are required.")
 
-                st.markdown("<div class='text-center text-muted small my-2'>or</div>", unsafe_allow_html=True)
+                render_html("<div class='text-center text-muted small my-2'>or</div>")
                 st.button(
                     "G  Sign in with Google",
                     key="google_login_btn",
@@ -1487,13 +1486,13 @@ def page_auth(view="login"):
                 with b_hm:
                     st.button("Home", key="login_back_home", use_container_width=True, on_click=_set_auth_view, args=("home",))
             else:
-                st.markdown(f"""
+                render_html(f"""
 <div class="text-center mb-3">
     {logo_html}
     <h2 class="fw-bold mb-1" style="color:#1e293b;font-size:1.75rem;">Create Account</h2>
     <p class="text-muted small mb-0">Join us to start detecting malaria</p>
 </div>
-""", unsafe_allow_html=True)
+""")
                 with st.form("signup_form"):
                     uname = st.text_input("Username", value="dk", key="su_name_in")
                     email_s = st.text_input("Email Address", value="dhruvakumarpattipati@gmail.com", key="su_email_in")
@@ -1527,12 +1526,12 @@ def page_dashboard(detections):
 
     h_left, h_right = st.columns([4, 1])
     with h_left:
-        st.markdown("""
+        render_html("""
 <div class="mb-3">
     <h2 class="mb-1 fw-bold" style="font-size: 26px; color: #1e293b;">Dashboard</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Welcome back! Monitor and analyze malaria detection results.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
     with h_right:
         st.write("")
         if st.button("+ New Analysis", type="primary", use_container_width=True, key="dash_top_new_btn"):
@@ -1544,7 +1543,7 @@ def page_dashboard(detections):
     uninfected_count = sum(1 for d in detections if d["result"] == "Uninfected")
     accuracy_rate = 98.2
 
-    st.markdown(f"""
+    render_html(f"""
 <div class="row g-4 mb-4">
     <div class="col-md-3">
         <div class="stats-card">
@@ -1579,12 +1578,12 @@ def page_dashboard(detections):
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     col_upload, col_result = st.columns([1, 1], gap="medium")
 
     with col_upload:
-        st.markdown("""
+        render_html("""
 <div class="white-card mb-2">
     <h5 class="fw-semibold mb-3" style="font-size: 16px; color: #1e293b;">Upload Image</h5>
     <div class="upload-area-box">
@@ -1594,7 +1593,7 @@ def page_dashboard(detections):
         <p class="text-muted small mb-0" style="font-size: 11.5px;">Supported formats: PNG, JPG, JPEG, TIFF</p>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         uploaded_file = st.file_uploader(
             "Upload smear image",
@@ -1633,10 +1632,10 @@ def page_dashboard(detections):
         active_res = st.session_state.get("active_result")
         if active_res:
             with st.container(border=True):
-                st.markdown("<h5 class='fw-semibold mb-3' style='font-size:16px;color:#1e293b;'>Analysis Results</h5>", unsafe_allow_html=True)
+                render_html("<h5 class='fw-semibold mb-3' style='font-size:16px;color:#1e293b;'>Analysis Results</h5>")
                 render_analysis_result_card(active_res, key_prefix="dash")
         else:
-            st.markdown("""
+            render_html("""
 <div class="white-card" style="min-height: 295px; display: flex; flex-direction: column; justify-content: center;">
     <h5 class="fw-semibold mb-0" style="font-size: 16px; color: #1e293b;">Analysis Results</h5>
     <div class="text-center py-5 my-auto">
@@ -1644,7 +1643,7 @@ def page_dashboard(detections):
         <p class="text-muted mb-0" style="font-size: 14px;">No image selected for analysis</p>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses", show_phase_col=False)
 
@@ -1655,12 +1654,12 @@ def page_new_analysis():
 
     h1, h2 = st.columns([4.2, 1.1])
     with h1:
-        st.markdown("""
+        render_html("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">New Analysis</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Upload and analyze blood smear images for malaria detection.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
     with h2:
         st.write("")
         if st.button("Batch Upload", key="toggle_batch_btn", use_container_width=True):
@@ -1721,7 +1720,7 @@ def page_new_analysis():
 
     col_left, col_right = st.columns([1.4, 1.0], gap="medium")
     with col_left:
-        st.markdown("""
+        render_html("""
 <div class="white-card mb-2">
     <h5 class="fw-semibold mb-3">Upload Image</h5>
     <div class="upload-area-box">
@@ -1731,7 +1730,7 @@ def page_new_analysis():
         <p class="text-muted small mb-0" style="font-size: 11.5px;">Supported formats: PNG, JPG, JPEG, TIFF, BMP</p>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
         up_file = st.file_uploader(
             "Choose a blood smear image",
             type=["png", "jpg", "jpeg", "tiff", "bmp"],
@@ -1766,7 +1765,7 @@ def page_new_analysis():
                     st.rerun()
 
     with col_right:
-        st.markdown("""
+        render_html("""
 <div class="white-card mb-3">
     <h5 class="fw-semibold mb-3">Guidelines</h5>
     <div class="small mb-2"><i class="fas fa-check-circle text-success me-2"></i>Use clear, well-focused images</div>
@@ -1774,20 +1773,20 @@ def page_new_analysis():
     <div class="small mb-2"><i class="fas fa-check-circle text-success me-2"></i>Maximum file size: 5MB</div>
     <div class="small mb-0"><i class="fas fa-check-circle text-success me-2"></i>Supported formats: PNG, JPG, TIFF, BMP</div>
 </div>
-""", unsafe_allow_html=True)
+""")
         active_res = st.session_state.get("active_result")
         if active_res:
             with st.container(border=True):
-                st.markdown("<h5 class='fw-semibold mb-3'>Analysis Results</h5>", unsafe_allow_html=True)
+                render_html("<h5 class='fw-semibold mb-3'>Analysis Results</h5>")
                 render_analysis_result_card(active_res, key_prefix="new")
         else:
-            st.markdown("""
+            render_html("""
 <div class="white-card text-center py-5">
     <h5 class="fw-semibold mb-3 text-start">Analysis Results</h5>
     <i class="fas fa-image fa-3x mb-3" style="color: #cbd5e1;"></i>
     <p class="text-muted mb-0">No image selected for analysis</p>
 </div>
-""", unsafe_allow_html=True)
+""")
 
 
 # ─── Page 3: Malaria Phases (100% Parity with phases.html) ────────────────────
@@ -1796,14 +1795,14 @@ def page_phases(detections):
 
     h1, h2 = st.columns([4, 1])
     with h1:
-        st.markdown("""
+        render_html("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
         <i class="fas fa-project-diagram text-primary me-2"></i>Phases of Malaria
     </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Comprehensive clinical and microscopic developmental staging of <em>Plasmodium</em> infection.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
     with h2:
         st.write("")
         if st.button("Analyze Blood Smear", type="primary", use_container_width=True, key="phases_analyze_btn"):
@@ -1815,7 +1814,7 @@ def page_phases(detections):
     schiz_c = sum(1 for d in detections if "Schizont" in d["stage"])
     game_c = sum(1 for d in detections if "Gametocyte" in d["stage"])
 
-    st.markdown(f"""
+    render_html(f"""
 <div class="row g-3 mb-4">
     <div class="col-md-3">
         <div class="card border-0 shadow-sm border-start border-info border-4">
@@ -2075,20 +2074,20 @@ def page_phases(detections):
         </table>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
 
 # ─── Page 4: Analysis History (Exact Video 00:53-01:00) ────────────────────────
 def page_history(detections):
     render_top_header()
-    st.markdown("""
+    render_html("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
         <i class="fas fa-history text-primary me-2"></i>Analysis History
     </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">View, filter, and review your previous malaria detection and phase staging analyses.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
     render_detections_table(detections, per_page=15, key_prefix="hist", title="Analysis History Records", show_phase_col=True)
 
 
@@ -2098,14 +2097,14 @@ def page_statistics(detections):
 
     s1, s2 = st.columns([4, 1])
     with s1:
-        st.markdown("""
+        render_html("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
         <i class="fas fa-chart-bar text-primary me-2"></i>Statistics &amp; Phase Analytics
     </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Analyze malaria detection trends, patient volume, and parasite developmental phase distribution.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
     with s2:
         st.write("")
         if st.button("Phases Guide", use_container_width=True, key="stats_go_phases"):
@@ -2123,7 +2122,7 @@ def page_statistics(detections):
     schiz_c = sum(1 for d in detections if "Schizont" in d["stage"])
     game_c = sum(1 for d in detections if "Gametocyte" in d["stage"])
 
-    st.markdown(f"""
+    render_html(f"""
 <div class="row g-4 mb-4">
     <div class="col-md-4">
         <div class="white-card">
@@ -2198,12 +2197,12 @@ def page_statistics(detections):
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     chart1, chart2 = st.columns(2)
     with chart1:
         with st.container(border=True):
-            st.markdown("<h5><i class='fas fa-chart-line text-primary me-2'></i>Monthly Detection Trends</h5>", unsafe_allow_html=True)
+            render_html("<h5><i class='fas fa-chart-line text-primary me-2'></i>Monthly Detection Trends</h5>")
             today = datetime.utcnow()
             months_order = []
             month_map = {}
@@ -2233,7 +2232,7 @@ def page_statistics(detections):
 
     with chart2:
         with st.container(border=True):
-            st.markdown("<h5><i class='fas fa-chart-pie text-primary me-2'></i>Parasite Phase Distribution</h5>", unsafe_allow_html=True)
+            render_html("<h5><i class='fas fa-chart-pie text-primary me-2'></i>Parasite Phase Distribution</h5>")
             df_phase = pd.DataFrame([
                 {"Phase": "Ring Stage (0-18h)", "Cases": ring_c},
                 {"Phase": "Mature Trophozoite (18-36h)", "Cases": troph_c},
@@ -2279,12 +2278,12 @@ def page_statistics(detections):
 # ─── Page 6: Documentation (Exact 2-Column Sticky Nav + All 8 Sections) ────────
 def page_documentation():
     render_top_header()
-    st.markdown("""
+    render_html("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">Documentation</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Learn how to use MalariaScope Pro effectively.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     nav_col, content_col = st.columns([0.32, 1.0], gap="medium")
     sections = [
@@ -2314,7 +2313,7 @@ def page_documentation():
     sel = st.session_state.doc_section
     with content_col:
         if sel in ("All Sections", "Getting Started"):
-            st.markdown("""
+            render_html("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-2">Getting Started</h4>
     <p class="text-muted small">Welcome to MalariaScope Pro! This guide will help you understand how to use our AI-powered malaria detection system effectively.</p>
@@ -2325,10 +2324,10 @@ def page_documentation():
         <li><i class="fas fa-check text-success me-2"></i>Digital microscope or scanner for blood smear images</li>
     </ul>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         if sel in ("All Sections", "Uploading Images"):
-            st.markdown("""
+            render_html("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-3">Uploading Images</h4>
     <div class="alert alert-info small">
@@ -2347,20 +2346,20 @@ def page_documentation():
         <li>Use the "New Analysis" button from any page</li>
     </ol>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         if sel in ("All Sections", "Analysis Process"):
-            st.markdown("""
+            render_html("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-3">Analysis Process</h4>
     <div class="mb-3"><span class="badge bg-primary rounded-circle d-inline-flex align-items-center justify-content-center me-2" style="width:28px;height:28px;">1</span><strong>Image Upload</strong><p class="small text-muted ms-4 mb-0">Upload your blood smear image using any of the supported methods.</p></div>
     <div class="mb-3"><span class="badge bg-primary rounded-circle d-inline-flex align-items-center justify-content-center me-2" style="width:28px;height:28px;">2</span><strong>AI Analysis</strong><p class="small text-muted ms-4 mb-0">Our AI model processes the image to detect malaria parasites.</p></div>
     <div><span class="badge bg-primary rounded-circle d-inline-flex align-items-center justify-content-center me-2" style="width:28px;height:28px;">3</span><strong>Results</strong><p class="small text-muted ms-4 mb-0">View detailed results including detection confidence and recommendations.</p></div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         if sel in ("All Sections", "Interpreting Results"):
-            st.markdown("""
+            render_html("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-3">Interpreting Results</h4>
     <div class="row g-3">
@@ -2380,10 +2379,10 @@ def page_documentation():
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         if sel in ("All Sections", "Managing History"):
-            st.markdown("""
+            render_html("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-2">Managing History</h4>
     <p class="text-muted small">Keep track of all your analyses and monitor trends over time:</p>
@@ -2394,10 +2393,10 @@ def page_documentation():
         <li>Track detection trends and patterns</li>
     </ul>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         if sel in ("All Sections", "Best Practices"):
-            st.markdown("""
+            render_html("""
 <div class="alert alert-success mb-4">
     <h6 class="fw-bold"><i class="fas fa-lightbulb me-2"></i>Tips for Best Results</h6>
     <ul class="small mb-0">
@@ -2408,7 +2407,7 @@ def page_documentation():
         <li>Keep records of all analyses</li>
     </ul>
 </div>
-""", unsafe_allow_html=True)
+""")
 
         if sel in ("All Sections", "Troubleshooting"):
             with st.expander("Upload Issues", expanded=True):
@@ -2426,12 +2425,12 @@ def page_documentation():
 # ─── Page 7: Settings (Exact Video 01:22-01:25) ────────────────────────────────
 def page_settings(detections):
     render_top_header()
-    st.markdown("""
+    render_html("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">Settings</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Manage your account and application preferences.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
 
     c1, c2 = st.columns([1, 2], gap="medium")
     with c1:
@@ -2442,13 +2441,13 @@ def page_settings(detections):
             avatar_el = f'<img src="data:image/jpeg;base64,{avatar_b64}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;margin:0 auto 1rem auto;display:block;border:3px solid #e5e7eb;" alt="Profile">'
         else:
             avatar_el = f'<div style="width:110px;height:110px;border-radius:50%;background:#f1f5f9;color:#1e293b;font-size:36px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;border:1px solid #cbd5e1;">{(uname[:2] or "DK").upper()}</div>'
-        st.markdown(f"""
+        render_html(f"""
 <div class="white-card text-center mb-3">
     {avatar_el}
     <h5 class="fw-bold mb-1">{uname}</h5>
     <p class="text-muted small mb-0">{urole}</p>
 </div>
-""", unsafe_allow_html=True)
+""")
         new_avatar = st.file_uploader("Change Photo", type=["png", "jpg", "jpeg"], key="avatar_uploader")
         if new_avatar is not None:
             st.session_state.avatar_b64 = _encode_rgb_thumbnail_b64(Image.open(new_avatar), size=(200, 200))
