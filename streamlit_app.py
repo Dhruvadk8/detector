@@ -120,7 +120,7 @@ def load_static_b64(folder, filename):
         return ""
 
 
-def _encode_rgb_thumbnail_b64(pil_img, size=(100, 100)):
+def _encode_rgb_thumbnail_b64(pil_img, size=(120, 120)):
     im_thumb = pil_img.convert("RGB")
     im_thumb.thumbnail(size)
     buf = io.BytesIO()
@@ -132,17 +132,15 @@ def _parse_dt_parts(dt_str):
     date_part = "November 25, 2026"
     time_part = "05:00 AM"
     iso_month = "2026-11"
-    month_abbr = "Nov"
     if dt_str:
         try:
             parsed = datetime.fromisoformat(str(dt_str).split(".")[0])
             date_part = parsed.strftime("%B %d, %Y")
             time_part = parsed.strftime("%I:%M %p")
             iso_month = parsed.strftime("%Y-%m")
-            month_abbr = parsed.strftime("%b")
         except Exception:
             pass
-    return date_part, time_part, iso_month, month_abbr
+    return date_part, time_part, iso_month
 
 
 def _stage_info_from_name(stage_name, result_str):
@@ -193,7 +191,7 @@ def load_all_detections():
                     except Exception:
                         pass
 
-                date_part, time_part, iso_month, month_abbr = _parse_dt_parts(r[3])
+                date_part, time_part, iso_month = _parse_dt_parts(r[3])
                 records.append({
                     "id": r[0],
                     "result": r[1],
@@ -201,7 +199,6 @@ def load_all_detections():
                     "date_part": date_part,
                     "time_part": time_part,
                     "iso_month": iso_month,
-                    "month_abbr": month_abbr,
                     "created_at": str(r[3] or ""),
                     "stage": r[6] or ("Schizont Stage (Asexual Multiplication)" if r[1] == "Parasitized" else "Uninfected (Healthy Erythrocyte)"),
                     "stage_confidence": float(r[7]) if r[7] is not None else float(r[2]),
@@ -220,7 +217,7 @@ def load_all_detections():
                 raw_seeds = json.load(f)
             for s in raw_seeds:
                 dt_str = s.get("created_at", "")
-                date_part, time_part, iso_month, month_abbr = _parse_dt_parts(dt_str)
+                date_part, time_part, iso_month = _parse_dt_parts(dt_str)
                 res_str = s.get("result", "Parasitized")
                 records.append({
                     "id": s.get("id", 44),
@@ -229,7 +226,6 @@ def load_all_detections():
                     "date_part": date_part,
                     "time_part": time_part,
                     "iso_month": iso_month,
-                    "month_abbr": month_abbr,
                     "created_at": dt_str,
                     "stage": s.get("stage", "Schizont Stage (Asexual Multiplication)" if res_str == "Parasitized" else "Uninfected (Healthy Erythrocyte)"),
                     "stage_confidence": float(s.get("confidence", 0.98)),
@@ -401,7 +397,6 @@ def run_analysis(pil_img, check_blur=True, blur_threshold=50.0):
                 "date_part": now.strftime("%B %d, %Y"),
                 "time_part": now.strftime("%I:%M %p"),
                 "iso_month": now.strftime("%Y-%m"),
-                "month_abbr": now.strftime("%b"),
                 "message": f"The uploaded image is too blurry for reliable analysis (blur score: {blur_score:.2f}). Please upload a clearer microscopic slide image.",
             }
 
@@ -439,7 +434,6 @@ def run_analysis(pil_img, check_blur=True, blur_threshold=50.0):
         "date_part": now.strftime("%B %d, %Y"),
         "time_part": now.strftime("%I:%M %p"),
         "iso_month": now.strftime("%Y-%m"),
-        "month_abbr": now.strftime("%b"),
         "message": f"Analysis completed successfully. {result} - {stage_name} identified with {conf:.1%} overall confidence.",
     }
 
@@ -577,254 +571,214 @@ def generate_medical_report_html(result_str, confidence_float, stage_name, stage
 </html>"""
 
 
-# ─── Full-Fidelity Custom CSS (Exact Flask Colors, Cards & Layout) ────────────
-def inject_full_css():
-    st.markdown("""
+# ─── Full-Fidelity Custom CSS (Home, Auth & Dashboard Exact Styles) ───────────
+def inject_full_css(is_logged_in=True, auth_view="home"):
+    hide_sidebar_css = ""
+    top_pad = "5.2rem"
+    if not is_logged_in:
+        top_pad = "0.5rem"
+        hide_sidebar_css = """
+[data-testid="stSidebar"], [data-testid="collapsedControl"] {
+    display: none !important;
+}
+"""
+    bg_color = "#c5e7f8" if (not is_logged_in and auth_view == "home") else ("#f8fafc" if not is_logged_in else "#f3f4f6")
+
+    st.markdown(f"""
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
-:root {
+:root {{
     --primary-color: #2563eb;
     --secondary-color: #3b82f6;
     --success-color: #059669;
     --danger-color: #dc2626;
     --warning-color: #d97706;
     --info-color: #2563eb;
-}
+}}
 
-html, body, .stApp {
+html, body, .stApp {{
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-    background-color: #f3f4f6 !important;
+    background-color: {bg_color} !important;
     color: #1e293b !important;
-}
+}}
 
-footer, #MainMenu { display: none !important; }
-header[data-testid="stHeader"] { background: transparent !important; height: 0 !important; }
+{hide_sidebar_css}
 
-.block-container {
-    padding-top: 5.2rem !important;
+footer, #MainMenu {{ display: none !important; }}
+header[data-testid="stHeader"] {{ background: transparent !important; height: 0 !important; }}
+
+.block-container {{
+    padding-top: {top_pad} !important;
     padding-bottom: 2.5rem !important;
-    padding-left: 2rem !important;
-    padding-right: 2rem !important;
+    padding-left: {'0.5rem' if (not is_logged_in and auth_view == 'home') else '2rem'} !important;
+    padding-right: {'0.5rem' if (not is_logged_in and auth_view == 'home') else '2rem'} !important;
     max-width: 100% !important;
-}
+}}
 
 /* ─── Sidebar Styling (Exact Flask Dark Navy Gradient) ─── */
-[data-testid="stSidebar"] {
+[data-testid="stSidebar"] {{
     background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
     min-width: 270px !important;
     max-width: 270px !important;
     box-shadow: 4px 0 10px rgba(0,0,0,0.1) !important;
-}
+}}
 
-[data-testid="stSidebar"] > div:first-child { padding-top: 0.7rem !important; }
-[data-testid="stSidebar"] * { color: rgba(255,255,255,0.86) !important; }
+[data-testid="stSidebar"] > div:first-child {{ padding-top: 0.7rem !important; }}
+[data-testid="stSidebar"] * {{ color: rgba(255,255,255,0.86) !important; }}
 
-.sidebar-logo {
-    display: flex;
-    align-items: center;
-    padding: 0.5rem 0.5rem 1.05rem 0.5rem;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
-    margin-bottom: 0.85rem;
-}
+.sidebar-logo {{
+    display: flex; align-items: center; padding: 0.5rem 0.5rem 1.05rem 0.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 0.85rem;
+}}
+.sidebar-logo i {{ font-size: 26px; margin-right: 12px; color: #2563eb !important; filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.45)); }}
+.sidebar-logo h2 {{ font-size: 20px; font-weight: 600; margin: 0; color: #ffffff !important; letter-spacing: -0.5px; }}
 
-.sidebar-logo i {
-    font-size: 26px;
-    margin-right: 12px;
-    color: #2563eb !important;
-    filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.45));
-}
+[data-testid="stSidebar"] [data-testid="stButton"] button {{
+    background: transparent !important; border: none !important; color: rgba(255,255,255,0.82) !important;
+    padding: 10px 16px !important; margin: 2px 0 !important; border-radius: 8px !important;
+    font-weight: 500 !important; font-size: 14.5px !important; display: flex !important; align-items: center !important;
+    width: 100% !important; text-align: left !important; transition: all 0.25s ease !important; box-shadow: none !important; justify-content: flex-start !important;
+}}
+[data-testid="stSidebar"] [data-testid="stButton"] button:hover {{ background: rgba(59, 130, 246, 0.14) !important; color: #ffffff !important; transform: translateX(4px) !important; }}
+[data-testid="stSidebar"] div:has(.nav-is-active) + div button {{
+    background: rgba(59, 130, 246, 0.22) !important; color: #ffffff !important; font-weight: 600 !important;
+    border-left: 3px solid #3b82f6 !important; border-radius: 4px 8px 8px 4px !important;
+}}
 
-.sidebar-logo h2 {
-    font-size: 20px;
-    font-weight: 600;
-    margin: 0;
-    color: #ffffff !important;
-    letter-spacing: -0.5px;
-}
+[data-testid="stSidebar"] div:has(.nav-idx-0) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f3fd"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
+[data-testid="stSidebar"] div:has(.nav-idx-1) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f0c3"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
+[data-testid="stSidebar"] div:has(.nav-idx-2) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f542"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
+[data-testid="stSidebar"] div:has(.nav-idx-3) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f1da"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
+[data-testid="stSidebar"] div:has(.nav-idx-4) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f080"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
+[data-testid="stSidebar"] div:has(.nav-idx-5) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f02d"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
+[data-testid="stSidebar"] div:has(.nav-idx-6) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f013"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }}
 
-[data-testid="stSidebar"] [data-testid="stButton"] button {
-    background: transparent !important;
-    border: none !important;
-    color: rgba(255,255,255,0.82) !important;
-    padding: 10px 16px !important;
-    margin: 2px 0 !important;
-    border-radius: 8px !important;
-    font-weight: 500 !important;
-    font-size: 14.5px !important;
-    display: flex !important;
-    align-items: center !important;
-    width: 100% !important;
-    text-align: left !important;
-    transition: all 0.25s ease !important;
-    box-shadow: none !important;
-    justify-content: flex-start !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stButton"] button:hover {
-    background: rgba(59, 130, 246, 0.14) !important;
-    color: #ffffff !important;
-    transform: translateX(4px) !important;
-}
-
-[data-testid="stSidebar"] div:has(.nav-is-active) + div button {
-    background: rgba(59, 130, 246, 0.22) !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
-    border-left: 3px solid #3b82f6 !important;
-    border-radius: 4px 8px 8px 4px !important;
-}
-
-[data-testid="stSidebar"] div:has(.nav-idx-0) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f3fd"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-1) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f0c3"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-2) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f542"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-3) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f1da"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-4) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f080"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-5) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f02d"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-[data-testid="stSidebar"] div:has(.nav-idx-6) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f013"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
-
-[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button {
-    background-color: #dc2626 !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
-    justify-content: center !important;
-    margin-top: 1rem !important;
-    padding: 10px 16px !important;
-    border-radius: 8px !important;
-}
-
-[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button p::before {
-    font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f2f5"; margin-right: 8px;
-}
-
-[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button:hover {
-    background-color: #b91c1c !important;
-    transform: none !important;
-}
+[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button {{
+    background-color: #dc2626 !important; color: #ffffff !important; font-weight: 600 !important;
+    justify-content: center !important; margin-top: 1rem !important; padding: 10px 16px !important; border-radius: 8px !important;
+}}
+[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button p::before {{ font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f2f5"; margin-right: 8px; }}
+[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button:hover {{ background-color: #b91c1c !important; transform: none !important; }}
 
 /* ─── Fixed Top Header ─── */
-.dashboard-header {
-    position: fixed;
-    top: 0;
-    right: 0;
-    left: 270px;
-    height: 70px;
-    background: #ffffff;
-    padding: 0.9rem 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    z-index: 990;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-}
-
-@media (max-width: 768px) { .dashboard-header { left: 0; } }
-
-.header-search { max-width: 380px; width: 100%; position: relative; }
-.header-search input {
-    border-radius: 20px;
-    padding: 9px 20px 9px 40px;
-    background: #f3f4f6;
-    border: 1px solid #e5e7eb;
-    width: 100%;
-    font-size: 13.5px;
-    color: #374151;
-    outline: none;
-}
-.header-search i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #6b7280; font-size: 14px; }
-
-.user-profile { display: flex; align-items: center; gap: 12px; }
-.user-profile .user-info { text-align: right; line-height: 1.25; }
-.user-profile .user-name { font-weight: 600; font-size: 14px; color: #1e293b; margin: 0; }
-.user-profile .user-role { font-size: 12px; color: #6b7280; margin: 0; }
-.user-profile .avatar-circle {
-    width: 40px; height: 40px; border-radius: 50%; background-color: #2563eb; color: white;
+.dashboard-header {{
+    position: fixed; top: 0; right: 0; left: 270px; height: 70px; background: #ffffff;
+    padding: 0.9rem 2rem; display: flex; align-items: center; justify-content: space-between;
+    z-index: 990; box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+}}
+@media (max-width: 768px) {{ .dashboard-header {{ left: 0; }} }}
+.header-search {{ max-width: 380px; width: 100%; position: relative; }}
+.header-search input {{ border-radius: 20px; padding: 9px 20px 9px 40px; background: #f3f4f6; border: 1px solid #e5e7eb; width: 100%; font-size: 13.5px; color: #374151; outline: none; }}
+.header-search i {{ position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #6b7280; font-size: 14px; }}
+.user-profile {{ display: flex; align-items: center; gap: 12px; }}
+.user-profile .user-info {{ text-align: right; line-height: 1.25; }}
+.user-profile .user-name {{ font-weight: 600; font-size: 14px; color: #1e293b; margin: 0; }}
+.user-profile .user-role {{ font-size: 12px; color: #6b7280; margin: 0; }}
+.user-profile .avatar-circle {{
+    width: 40px; height: 40px; border-radius: 50%; background-color: #dc2626; color: white;
     font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #e5e7eb;
-}
+}}
 
 /* ─── Stats KPI Cards ─── */
-.stats-card {
-    background: #ffffff;
-    border-radius: 12px;
-    padding: 1.35rem 1.45rem;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-    height: 100%;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.stats-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.08); }
-
-.kpi-icon-box { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
-.kpi-icon-blue  { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
-.kpi-icon-red   { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
-.kpi-icon-green { background: rgba(5, 150, 105, 0.12); color: #059669; }
-.kpi-icon-teal  { background: rgba(13, 202, 240, 0.15); color: #0891b2; }
-
-.stats-card .title { font-size: 13.5px; font-weight: 500; color: #6b7280; margin-bottom: 4px; }
-.stats-card .value { font-size: 28px; font-weight: 700; line-height: 1.15; margin-bottom: 6px; color: #1e293b; }
-.stats-card .trend { font-size: 12px; font-weight: 500; }
+.stats-card {{ background: #ffffff; border-radius: 12px; padding: 1.35rem 1.45rem; box-shadow: 0 2px 6px rgba(0,0,0,0.05); height: 100%; transition: transform 0.2s ease, box-shadow 0.2s ease; }}
+.stats-card:hover {{ transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.08); }}
+.kpi-icon-box {{ width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }}
+.kpi-icon-blue  {{ background: rgba(37, 99, 235, 0.12); color: #2563eb; }}
+.kpi-icon-red   {{ background: rgba(220, 38, 38, 0.12); color: #dc2626; }}
+.kpi-icon-green {{ background: rgba(5, 150, 105, 0.12); color: #059669; }}
+.kpi-icon-teal  {{ background: rgba(13, 202, 240, 0.15); color: #0891b2; }}
+.stats-card .title {{ font-size: 13.5px; font-weight: 500; color: #6b7280; margin-bottom: 4px; }}
+.stats-card .value {{ font-size: 28px; font-weight: 700; line-height: 1.15; margin-bottom: 6px; color: #1e293b; }}
+.stats-card .trend {{ font-size: 12px; font-weight: 500; }}
 
 /* ─── Cards & Upload Styling ─── */
-.white-card { background: #ffffff; border-radius: 12px; padding: 1.4rem; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-.upload-area-box { border: 2px dashed #e5e7eb; border-radius: 12px; padding: 2rem 1.2rem; text-align: center; background: #ffffff; transition: all 0.25s ease; }
-.upload-area-box:hover { border-color: #2563eb; background: rgba(37, 99, 235, 0.02); }
+.white-card {{ background: #ffffff; border-radius: 12px; padding: 1.4rem; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }}
+.upload-area-box {{ border: 2px dashed #e5e7eb; border-radius: 12px; padding: 2rem 1.2rem; text-align: center; background: #ffffff; transition: all 0.25s ease; }}
+.upload-area-box:hover {{ border-color: #2563eb; background: rgba(37, 99, 235, 0.02); }}
 
-[data-testid="stFileUploader"] { margin-top: 0.5rem !important; }
-[data-testid="stFileUploader"] section { border-radius: 10px !important; border: 1px solid #cbd5e1 !important; background: #ffffff !important; color: #1e293b !important; }
-[data-testid="stFileUploader"] section small, [data-testid="stFileUploader"] section span { color: #475569 !important; }
-[data-testid="stFileUploader"] button { background-color: #2563eb !important; color: #ffffff !important; border: none !important; border-radius: 8px !important; font-weight: 600 !important; }
-[data-testid="stFileUploader"] button:hover { background-color: #1d4ed8 !important; }
+[data-testid="stFileUploader"] {{ margin-top: 0.5rem !important; }}
+[data-testid="stFileUploader"] section {{ border-radius: 10px !important; border: 1px solid #cbd5e1 !important; background: #ffffff !important; color: #1e293b !important; }}
+[data-testid="stFileUploader"] section small, [data-testid="stFileUploader"] section span {{ color: #475569 !important; }}
+[data-testid="stFileUploader"] button {{ background-color: #2563eb !important; color: #ffffff !important; border: none !important; border-radius: 8px !important; font-weight: 600 !important; }}
+[data-testid="stFileUploader"] button:hover {{ background-color: #1d4ed8 !important; }}
 
-.stApp .main button[kind="primary"] { background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 600 !important; }
-.stApp .main button[kind="primary"]:hover { background-color: #1d4ed8 !important; border-color: #1d4ed8 !important; }
-.stApp .main [data-testid="stDownloadButton"] button { border-radius: 8px !important; font-weight: 500 !important; border-color: #cbd5e1 !important; color: #1e293b !important; background-color: #ffffff !important; }
-.stApp .main [data-testid="stDownloadButton"] button:hover { border-color: #2563eb !important; color: #2563eb !important; }
+.stApp .main button[kind="primary"] {{ background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 600 !important; }}
+.stApp .main button[kind="primary"]:hover {{ background-color: #1d4ed8 !important; border-color: #1d4ed8 !important; }}
+.stApp .main [data-testid="stDownloadButton"] button {{ border-radius: 8px !important; font-weight: 500 !important; border-color: #cbd5e1 !important; color: #1e293b !important; background-color: #ffffff !important; }}
+.stApp .main [data-testid="stDownloadButton"] button:hover {{ border-color: #2563eb !important; color: #2563eb !important; }}
 
-/* ─── Table / Badges / Timeline / Hero ─── */
-.table-custom { width: 100%; border-collapse: collapse; font-size: 13.5px; background: #ffffff; }
-.table-custom th { background-color: #f8fafc; color: #374151; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; text-align: left; }
-.table-custom td { padding: 13px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #1e293b; }
-.table-custom tr:hover td { background-color: #f8fafc; }
+/* ─── Home Page Navbar & Hero (Image 1 Exact Match) ─── */
+[data-testid="stHorizontalBlock"]:has(.home-brand) {{
+    background: #ffffff !important;
+    padding: 10px 24px !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+    align-items: center !important;
+    margin-bottom: 12px !important;
+}}
+.home-brand {{ display: flex; align-items: center; gap: 10px; font-family: 'Poppins', sans-serif; }}
+.home-brand i {{ font-size: 1.9rem; color: #27ae60; }}
+.home-brand span {{ font-size: 1.55rem; font-weight: 700; color: #2ecc71; }}
 
-.badge-pill-custom { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-.badge-parasitized-custom { background-color: #dc2626; color: #ffffff; }
-.badge-uninfected-custom { background-color: #059669; color: #ffffff; }
-
-.bg-gradient-stages { background: linear-gradient(90deg, #0dcaf0 0%, #ffc107 40%, #dc3545 75%, #0d6efd 100%) !important; }
-.stage-milestone { width: 38px; height: 38px; font-weight: 700; font-size: 15px; z-index: 2; }
-.phase-icon-box { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-.heatmap-btn-bar button {
-    background: linear-gradient(45deg, #ff6b6b, #ff8e8e) !important;
-    border: none !important;
+/* Green Login/Signup buttons inside Home navbar */
+div:has(.home-nav-btn-green) + div button {{
+    background: linear-gradient(90deg, #27ae60, #2ecc71) !important;
     color: #ffffff !important;
-    border-radius: 8px !important;
+    border: none !important;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+}}
+
+div:has(.home-nav-link-pink) + div button {{
+    background: transparent !important;
+    border: none !important;
+    color: #d7195f !important;
     font-weight: 600 !important;
-}
+    box-shadow: none !important;
+}}
 
-.heatmap-btn-bar button:hover {
-    background: linear-gradient(45deg, #ff5252, #ff7676) !important;
-}
+/* Auth Card Surface (Image 2 Exact Match) */
+[data-testid="stVerticalBlockBorderWrapper"]:has(.auth-card-marker) {{
+    background: #ffffff !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06) !important;
+    border: 1px solid #e2e8f0 !important;
+    padding: 1.25rem !important;
+}}
 
-.doc-nav-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    font-size: 13.5px;
-    color: #4b5563;
-    text-decoration: none;
-    margin-bottom: 4px;
-}
+/* Inline row action icon buttons */
+div:has(.act-blue) + div button {{
+    border: 1px solid #2563eb !important;
+    color: #2563eb !important;
+    background: #ffffff !important;
+    padding: 4px 8px !important;
+    min-height: 32px !important;
+}}
+div:has(.act-red) + div button {{
+    border: 1px solid #dc2626 !important;
+    color: #dc2626 !important;
+    background: #ffffff !important;
+    padding: 4px 8px !important;
+    min-height: 32px !important;
+}}
 
-.doc-nav-link.active, .doc-nav-link:hover {
-    color: #2563eb;
-    background: rgba(37, 99, 235, 0.1);
-    font-weight: 600;
-}
+.heatmap-btn-bar button {{ background: linear-gradient(45deg, #ff6b6b, #ff8e8e) !important; border: none !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 600 !important; }}
+.heatmap-btn-bar button:hover {{ background: linear-gradient(45deg, #ff5252, #ff7676) !important; }}
 
-.about-banner { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; border-radius: 16px; padding: 2.2rem; }
+.table-custom {{ width: 100%; border-collapse: collapse; font-size: 13.5px; background: #ffffff; }}
+.table-custom th {{ background-color: #f8fafc; color: #374151; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; text-align: left; }}
+.table-custom td {{ padding: 13px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #1e293b; }}
+
+.badge-pill-custom {{ display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }}
+.badge-parasitized-custom {{ background-color: #dc2626; color: #ffffff; }}
+.badge-uninfected-custom {{ background-color: #059669; color: #ffffff; }}
+
+.bg-gradient-stages {{ background: linear-gradient(90deg, #0dcaf0 0%, #ffc107 40%, #dc3545 75%, #0d6efd 100%) !important; }}
+.stage-milestone {{ width: 38px; height: 38px; font-weight: 700; font-size: 15px; z-index: 2; }}
+.phase-icon-box {{ width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -832,15 +786,17 @@ header[data-testid="stHeader"] { background: transparent !important; height: 0 !
 # ─── Shared UI Helpers ────────────────────────────────────────────────────────
 def init_session_state():
     defaults = {
+        "logged_in": False,
+        "auth_view": "home",
         "current_page": "Dashboard",
-        "logged_in": True,
         "user_name": "dk",
-        "user_email": "researcher@malariascope.org",
+        "user_email": "dhruvakumarpattipati@gmail.com",
         "user_role": "Medical Researcher",
         "avatar_b64": "",
         "active_result": None,
         "last_dash_upload_key": None,
         "last_new_upload_key": None,
+        "show_batch_panel": False,
         "batch_results": None,
         "selected_record_id": None,
         "dash_page_num": 1,
@@ -856,6 +812,25 @@ def init_session_state():
 
     if "session_detections" not in st.session_state:
         st.session_state["session_detections"] = load_all_detections()
+
+
+def _set_auth_view(view_name):
+    st.session_state.logged_in = False
+    st.session_state.auth_view = view_name
+
+
+def _login_demo(email=None, name=None, page="Dashboard"):
+    if email is not None:
+        st.session_state.user_email = email
+    if name is not None:
+        st.session_state.user_name = name
+    st.session_state.logged_in = True
+    st.session_state.current_page = page
+
+
+def _select_nav_page(page_id):
+    st.session_state.current_page = page_id
+    st.session_state.selected_record_id = None
 
 
 def render_sidebar():
@@ -881,15 +856,22 @@ def render_sidebar():
             is_active = st.session_state.current_page == page_id
             active_cls = "nav-is-active" if is_active else ""
             st.markdown(f'<span class="nav-idx-{idx} {active_cls}" style="display:none;"></span>', unsafe_allow_html=True)
-            if st.button(display_name, key=f"nav_{page_id}", use_container_width=True):
-                st.session_state.current_page = page_id
-                st.session_state.selected_record_id = None
-                st.rerun()
+            st.button(
+                display_name,
+                key=f"nav_{page_id}",
+                use_container_width=True,
+                on_click=_select_nav_page,
+                args=(page_id,),
+            )
 
         st.markdown('<span class="nav-logout-marker" style="display:none;"></span>', unsafe_allow_html=True)
-        if st.button("Logout", key="logout_btn", use_container_width=True):
-            st.session_state.logged_in = False
-            st.rerun()
+        st.button(
+            "Logout",
+            key="logout_btn",
+            use_container_width=True,
+            on_click=_set_auth_view,
+            args=("login",),
+        )
 
 
 def render_top_header():
@@ -938,7 +920,6 @@ def record_new_detection(res):
         "date_part": res["date_part"],
         "time_part": res["time_part"],
         "iso_month": res["iso_month"],
-        "month_abbr": res.get("month_abbr", datetime.now().strftime("%b")),
         "created_at": datetime.now().isoformat(" "),
         "stage": res["stage_name"],
         "stage_confidence": res["stage_conf"],
@@ -964,6 +945,9 @@ def render_analysis_result_card(res, key_prefix="res"):
     alert_bg = "#fef2f2" if is_parasitized else "#ecfdf5"
     alert_border = "#fecaca" if is_parasitized else "#a7f3d0"
 
+    if res.get("rgb") is not None:
+        st.image(res["rgb"], use_container_width=True)
+
     cycle_block = ""
     if is_parasitized:
         cycle_block = (
@@ -978,43 +962,36 @@ def render_analysis_result_card(res, key_prefix="res"):
         )
 
     st.markdown(f"""
-<div class="white-card mb-3">
-    <h5 class="fw-semibold mb-3" style="font-size: 16px; color: #1e293b;">Analysis Results</h5>
-    <div class="p-3 rounded mb-3" style="background: {alert_bg}; border: 1px solid {alert_border};">
-        <div class="d-flex align-items-center justify-content-between">
-            <div>
-                <span class="badge {badge_class} rounded-pill px-3 py-2" style="font-size: 13px;">
-                    <i class="fas fa-{virus_icon} me-1"></i> {res_str}
-                </span>
-            </div>
-            <div class="fw-bold" style="font-size: 20px; color: #1e293b;">{conf:.1%}</div>
+<div class="p-3 rounded mb-3" style="background: {alert_bg}; border: 1px solid {alert_border};">
+    <div class="d-flex align-items-center justify-content-between">
+        <div>
+            <span class="badge {badge_class} rounded-pill px-3 py-2" style="font-size: 13px;">
+                <i class="fas fa-{virus_icon} me-1"></i> {res_str}
+            </span>
         </div>
-        <div class="small text-muted mt-2">{res.get('message', '')}</div>
-        <div class="progress mt-2" style="height: 6px;">
-            <div class="progress-bar {badge_class}" style="width: {conf * 100:.1f}%;"></div>
-        </div>
+        <div class="fw-bold" style="font-size: 20px; color: #1e293b;">{conf:.1%}</div>
     </div>
-    <div class="p-3 rounded border bg-light mb-2">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="small fw-bold text-uppercase text-muted"><i class="fas fa-project-diagram text-primary me-1"></i> Malaria Phase Staging</span>
-            <span class="badge {stage_info.get('badge', 'bg-secondary')}">{stage_name}</span>
-        </div>
-        <div class="small text-muted mb-2"><strong>Stage Match:</strong> {stage_conf:.1%}</div>
-        {cycle_block}
-        <div class="small text-muted mb-1"><strong>Morphology:</strong> {stage_info.get('morphology', '')}</div>
-        <div class="small text-muted mb-1"><strong>Clinical Impact:</strong> {stage_info.get('clinical', '')}</div>
-        <div class="small p-2 mt-2 rounded bg-white border"><strong><i class="fas fa-pills text-primary me-1"></i> Clinical Guidance:</strong> {stage_info.get('treatment', '')}</div>
+    <div class="small text-muted mt-2">{res.get('message', '')}</div>
+    <div class="progress mt-2" style="height: 6px;">
+        <div class="progress-bar {badge_class}" style="width: {conf * 100:.1f}%;"></div>
     </div>
+</div>
+<div class="p-3 rounded border bg-white mb-2">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-bold text-uppercase text-muted"><i class="fas fa-project-diagram text-primary me-1"></i> Malaria Phase Staging</span>
+        <span class="badge {stage_info.get('badge', 'bg-secondary')}">{stage_name}</span>
+    </div>
+    <div class="small text-muted mb-2"><strong>Stage Match:</strong> {stage_conf:.1%}</div>
+    {cycle_block}
+    <div class="small text-muted mb-1"><strong>Morphology:</strong> {stage_info.get('morphology', '')}</div>
+    <div class="small text-muted mb-1"><strong>Clinical Impact:</strong> {stage_info.get('clinical', '')}</div>
+    <div class="small p-2 mt-2 rounded bg-light border"><strong><i class="fas fa-pills text-primary me-1"></i> Clinical Guidance:</strong> {stage_info.get('treatment', '')}</div>
 </div>
 """, unsafe_allow_html=True)
 
-    c1, c2 = st.columns(2)
-    with c1:
-        if res.get("rgb") is not None:
-            st.image(res["rgb"], caption="Uploaded Smear Slide", use_container_width=True)
-    with c2:
-        if res.get("overlay") is not None and st.session_state.get(f"{key_prefix}_show_heatmap", True):
-            st.image(res["overlay"], caption="Grad-CAM Attention Heatmap", use_container_width=True)
+    if st.button("View Full Malaria Phases Guide", key=f"{key_prefix}_go_phases", use_container_width=True):
+        st.session_state.current_page = "Malaria Phases"
+        st.rerun()
 
     html_report = generate_medical_report_html(
         result_str=res_str,
@@ -1026,12 +1003,12 @@ def render_analysis_result_card(res, key_prefix="res"):
         date_str=f"{res['date_part']} {res['time_part']}",
     )
 
-    dl0, dl1, dl2, dl3 = st.columns(4)
+    dl0, dl1, dl2 = st.columns(3)
     with dl0:
         if res.get("overlay") is not None:
             st.markdown('<div class="heatmap-btn-bar">', unsafe_allow_html=True)
             if st.button("View Heatmap", key=f"{key_prefix}_toggle_hm", use_container_width=True):
-                cur = st.session_state.get(f"{key_prefix}_show_heatmap", True)
+                cur = st.session_state.get(f"{key_prefix}_show_heatmap", False)
                 st.session_state[f"{key_prefix}_show_heatmap"] = not cur
                 st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
@@ -1045,21 +1022,24 @@ def render_analysis_result_card(res, key_prefix="res"):
             use_container_width=True,
         )
     with dl2:
-        if res.get("overlay") is not None:
+        if st.button("Share", key=f"{key_prefix}_share_btn", use_container_width=True):
+            cur_s = st.session_state.get(f"{key_prefix}_show_share", False)
+            st.session_state[f"{key_prefix}_show_share"] = not cur_s
+            st.rerun()
+
+    if st.session_state.get(f"{key_prefix}_show_heatmap", False) and res.get("overlay") is not None:
+        with st.container(border=True):
+            st.markdown("**Analysis Heatmap (Grad-CAM)** — Red areas indicate regions the model focused on for its decision.")
+            st.image(res["overlay"], use_container_width=True)
             st.download_button(
-                "Save Heatmap",
+                "Download Heatmap",
                 data=_pil_to_png_bytes(res["overlay"]),
                 file_name=f"malaria_heatmap_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png",
                 mime="image/png",
                 key=f"{key_prefix}_dl_heatmap",
-                use_container_width=True,
             )
-    with dl3:
-        if st.button("Phases Guide", key=f"{key_prefix}_go_phases", use_container_width=True):
-            st.session_state.current_page = "Malaria Phases"
-            st.rerun()
 
-    with st.expander("Share Diagnostic Report Summary"):
+    if st.session_state.get(f"{key_prefix}_show_share", False):
         summary_text = (
             "MALARIASCOPE PRO - DIAGNOSTIC SUMMARY\n"
             "--------------------------------------\n"
@@ -1070,9 +1050,11 @@ def render_analysis_result_card(res, key_prefix="res"):
             "--------------------------------------\n"
             "Verified through Giemsa Thin Blood Smear Analysis."
         )
-        st.code(summary_text, language=None)
-        mailto_url = f"mailto:?subject={quote(f'Malaria Diagnostic Report - {res_str}')}&body={quote(summary_text)}"
-        st.markdown(f'<a href="{mailto_url}" class="btn btn-outline-success btn-sm"><i class="fas fa-envelope me-2"></i>Email Diagnostic Summary</a>', unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("**Share Diagnostic Report**")
+            st.code(summary_text, language=None)
+            mailto_url = f"mailto:?subject={quote(f'Malaria Diagnostic Report - {res_str}')}&body={quote(summary_text)}"
+            st.markdown(f'<a href="{mailto_url}" class="btn btn-outline-success btn-sm"><i class="fas fa-envelope me-2"></i>Email Diagnostic Summary</a>', unsafe_allow_html=True)
 
 
 def render_detection_detail_modal(detections):
@@ -1129,283 +1111,288 @@ def render_detection_detail_modal(detections):
 
 
 def render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses", show_phase_col=False):
-    f1, f2, f3, f4 = st.columns([2.4, 1.4, 1.5, 1.2])
-    with f1:
-        search_q = st.text_input("Search in analysis history", placeholder="Search by result, phase, or date...", key=f"{key_prefix}_search")
-    with f2:
-        result_filter = st.selectbox("Filter Result", ["All", "Parasitized", "Uninfected"], key=f"{key_prefix}_res_filter")
-    with f3:
-        phase_filter = st.selectbox("Filter by Phase", ["All", "Ring", "Trophozoite", "Schizont", "Gametocyte", "Uninfected"], key=f"{key_prefix}_phase_filter")
-    with f4:
-        st.write("")
-        st.write("")
-        st.download_button(
-            "Export CSV",
-            data=_detections_to_csv(detections),
-            file_name=f"malaria_analyses_{datetime.now().strftime('%Y-%m-%d')}.csv",
-            mime="text/csv",
-            key=f"{key_prefix}_export_csv",
-            use_container_width=True,
-        )
-
-    filtered = []
-    q = search_q.strip().lower()
-    for d in detections:
-        if result_filter != "All" and d["result"] != result_filter:
-            continue
-        if phase_filter != "All" and phase_filter.lower() not in d["stage"].lower():
-            continue
-        if q:
-            haystack = f"{d['id']} {d['result']} {d['stage']} {d['date_part']} {d['time_part']}".lower()
-            if q not in haystack:
-                continue
-        filtered.append(d)
-
-    if not filtered:
-        st.info("No analysis records found matching your filter.")
-        return
-
-    render_detection_detail_modal(detections)
-
-    total_pages = max(1, (len(filtered) + per_page - 1) // per_page)
-    page_state_key = f"{key_prefix}_page_num"
-    if page_state_key not in st.session_state:
-        st.session_state[page_state_key] = 1
-    curr_page = min(max(1, st.session_state[page_state_key]), total_pages)
-    start_idx = (curr_page - 1) * per_page
-    shown = filtered[start_idx:start_idx + per_page]
-
-    fallback_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
-    rows_html = ""
-    for d in shown:
-        b64_src = d.get("b64") or fallback_b64
-        img_src = f"data:image/jpeg;base64,{b64_src}" if b64_src else ""
-        res_class = "badge-parasitized-custom" if d["result"] == "Parasitized" else "badge-uninfected-custom"
-        icon_name = "virus" if d["result"] == "Parasitized" else "shield-virus"
-        bar_bg = "#dc2626" if d["result"] == "Parasitized" else "#059669"
-        conf_pct = d["confidence"] * 100
-        stage_conf_pct = d.get("stage_confidence", d["confidence"]) * 100
-        stage_badge_bg = "#0dcaf0" if "Ring" in d["stage"] else "#ffc107" if "Trophozoite" in d["stage"] else "#dc3545" if "Schizont" in d["stage"] else "#0d6efd" if "Gametocyte" in d["stage"] else "#059669"
-        stage_text_col = "#0f172a" if ("Ring" in d["stage"] or "Trophozoite" in d["stage"]) else "#ffffff"
-        phase_td = (
-            f'<td><span class="badge rounded-pill px-3 py-2" style="background:{stage_badge_bg};color:{stage_text_col};">'
-            f'<i class="fas fa-project-diagram me-1"></i>{d["stage"]}</span>'
-            f'<div class="text-muted small mt-1">Match: {stage_conf_pct:.1f}%</div></td>'
-            if show_phase_col else ""
-        )
-        rows_html += f"""<tr>
-<td><img src="{img_src}" class="rounded border" style="width:56px;height:56px;object-fit:cover;" alt="Slide"></td>
-<td><div class="fw-semibold">{d['date_part']}</div><div class="text-muted small">{d['time_part']}</div></td>
-<td><span class="badge-pill-custom {res_class}"><i class="fas fa-{icon_name}"></i> {d['result']}</span></td>
-{phase_td}
-<td style="min-width:155px;">
-<div style="display:flex;align-items:center;gap:8px;">
-<div style="flex:1;height:6px;background:#e5e7eb;border-radius:999px;">
-<div style="width:{conf_pct:.1f}%;height:6px;background:{bar_bg};border-radius:999px;"></div>
-</div>
-<span class="fw-semibold small">{conf_pct:.1f}%</span>
-</div>
-</td>
-</tr>"""
-
-    phase_th = "<th>Parasite Phase / Stage</th>" if show_phase_col else ""
-    img_col_title = "Slide" if show_phase_col else "Image"
-    date_col_title = "Date &amp; Time" if show_phase_col else "Date"
-    res_col_title = "Diagnosis" if show_phase_col else "Result"
-
-    st.markdown(f"""
-<div class="card border-0 shadow-sm mt-2 mb-3" style="border-radius: 12px; background: white; overflow: hidden;">
-    <div class="p-3 px-4 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e5e7eb;">
-        <h5 class="mb-0 fw-semibold" style="font-size: 16px; color: #1e293b;">{title}</h5>
-        <span class="badge bg-light text-dark border">Page {curr_page} of {total_pages} · {len(filtered)} records</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table-custom">
-            <thead>
-                <tr>
-                    <th style="width: 80px;">{img_col_title}</th>
-                    <th style="width: 210px;">{date_col_title}</th>
-                    <th style="width: 160px;">{res_col_title}</th>
-                    {phase_th}
-                    <th>Confidence</th>
-                </tr>
-            </thead>
-            <tbody>
-{rows_html}
-            </tbody>
-        </table>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-    if total_pages > 1:
-        p1, p2, p3 = st.columns([1, 3, 1])
-        with p1:
-            if st.button("Previous", disabled=(curr_page <= 1), key=f"{key_prefix}_prev_pg", use_container_width=True):
-                st.session_state[page_state_key] = curr_page - 1
-                st.rerun()
-        with p2:
-            st.markdown(f"<div class='text-center small text-muted pt-2'>Showing {start_idx + 1}–{min(start_idx + per_page, len(filtered))} of {len(filtered)}</div>", unsafe_allow_html=True)
-        with p3:
-            if st.button("Next", disabled=(curr_page >= total_pages), key=f"{key_prefix}_next_pg", use_container_width=True):
-                st.session_state[page_state_key] = curr_page + 1
-                st.rerun()
-
     with st.container(border=True):
-        act1, act2, act3, act4 = st.columns([2.6, 1.1, 1.2, 1.1])
-        record_map = {f"#{d['id']} — {d['result']} ({d['confidence']*100:.1f}%) · {d['date_part']}": d for d in shown}
-        with act1:
-            chosen_label = st.selectbox("Select record for actions", list(record_map.keys()), key=f"{key_prefix}_row_pick", label_visibility="collapsed")
-            chosen = record_map[chosen_label]
-        with act2:
-            if st.button("View Details", key=f"{key_prefix}_act_view", use_container_width=True):
-                st.session_state.selected_record_id = chosen["id"]
-                st.rerun()
-        with act3:
-            rep_html = generate_medical_report_html(
-                result_str=chosen["result"],
-                confidence_float=chosen["confidence"],
-                stage_name=chosen["stage"],
-                img_b64=chosen.get("b64", ""),
-                heatmap_b64=chosen.get("heatmap_b64", ""),
-                report_id=chosen["id"],
-                date_str=f"{chosen['date_part']} {chosen['time_part']}",
-            )
+        hdr1, hdr2, hdr3 = st.columns([3.5, 1.0, 1.0])
+        with hdr1:
+            st.markdown(f"<h5 class='mb-0 pt-1 fw-semibold' style='color:#1e293b;'>{title}</h5>", unsafe_allow_html=True)
+        with hdr2:
             st.download_button(
-                "Download Report",
-                data=rep_html,
-                file_name=f"MalariaScope_Report_{chosen['id']}_{chosen['result']}.html",
-                mime="text/html",
-                key=f"{key_prefix}_act_dl",
+                "Export",
+                data=_detections_to_csv(detections),
+                file_name=f"malaria_analyses_{datetime.now().strftime('%Y-%m-%d')}.csv",
+                mime="text/csv",
+                key=f"{key_prefix}_export_csv",
                 use_container_width=True,
             )
-        with act4:
-            if st.button("Delete Record", key=f"{key_prefix}_act_del", use_container_width=True):
-                try_delete_sqlite_detection(chosen["id"])
-                st.session_state["session_detections"] = [x for x in detections if x["id"] != chosen["id"]]
-                if st.session_state.get("selected_record_id") == chosen["id"]:
-                    st.session_state.selected_record_id = None
+        with hdr3:
+            if st.button("Filter", key=f"{key_prefix}_filter_toggle", use_container_width=True):
+                st.session_state[f"{key_prefix}_show_filters"] = not st.session_state.get(f"{key_prefix}_show_filters", False)
                 st.rerun()
 
+        search_q = ""
+        result_filter = "All"
+        phase_filter = "All"
+        if st.session_state.get(f"{key_prefix}_show_filters", False):
+            f1, f2, f3 = st.columns([2, 1, 1])
+            with f1:
+                search_q = st.text_input("Search", placeholder="Search by result, phase, or date...", key=f"{key_prefix}_search")
+            with f2:
+                result_filter = st.selectbox("Result", ["All", "Parasitized", "Uninfected"], key=f"{key_prefix}_res_filter")
+            with f3:
+                phase_filter = st.selectbox("Phase", ["All", "Ring", "Trophozoite", "Schizont", "Gametocyte", "Uninfected"], key=f"{key_prefix}_phase_filter")
 
-# ─── Page 0: Home (Exact home.html Content, Images & Texts) ──────────────────
+        filtered = []
+        q = search_q.strip().lower()
+        for d in detections:
+            if result_filter != "All" and d["result"] != result_filter:
+                continue
+            if phase_filter != "All" and phase_filter.lower() not in d["stage"].lower():
+                continue
+            if q:
+                haystack = f"{d['id']} {d['result']} {d['stage']} {d['date_part']} {d['time_part']}".lower()
+                if q not in haystack:
+                    continue
+            filtered.append(d)
+
+        if not filtered:
+            st.info("No analysis records found matching your filter.")
+            return
+
+        render_detection_detail_modal(detections)
+
+        total_pages = max(1, (len(filtered) + per_page - 1) // per_page)
+        page_state_key = f"{key_prefix}_page_num"
+        if page_state_key not in st.session_state:
+            st.session_state[page_state_key] = 1
+        curr_page = min(max(1, st.session_state[page_state_key]), total_pages)
+        start_idx = (curr_page - 1) * per_page
+        shown = filtered[start_idx:start_idx + per_page]
+
+        fallback_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
+
+        if show_phase_col:
+            hcols = st.columns([0.8, 1.7, 1.4, 2.3, 1.4, 1.5])
+            hcols[0].markdown("**Slide**")
+            hcols[1].markdown("**Date & Time**")
+            hcols[2].markdown("**Diagnosis**")
+            hcols[3].markdown("**Parasite Phase / Stage**")
+            hcols[4].markdown("**Confidence**")
+            hcols[5].markdown("**Actions**")
+        else:
+            hcols = st.columns([0.9, 2.0, 1.5, 2.2, 1.6])
+            hcols[0].markdown("**Image**")
+            hcols[1].markdown("**Date**")
+            hcols[2].markdown("**Result**")
+            hcols[3].markdown("**Confidence**")
+            hcols[4].markdown("**Actions**")
+
+        for d in shown:
+            b64_src = d.get("b64") or fallback_b64
+            res_class = "badge-parasitized-custom" if d["result"] == "Parasitized" else "badge-uninfected-custom"
+            icon_name = "virus" if d["result"] == "Parasitized" else "shield-virus"
+            bar_bg = "#dc2626" if d["result"] == "Parasitized" else "#059669"
+            conf_pct = d["confidence"] * 100
+            stage_conf_pct = d.get("stage_confidence", d["confidence"]) * 100
+            stage_badge_bg = "#0dcaf0" if "Ring" in d["stage"] else "#ffc107" if "Trophozoite" in d["stage"] else "#dc3545" if "Schizont" in d["stage"] else "#0d6efd" if "Gametocyte" in d["stage"] else "#059669"
+            stage_text_col = "#0f172a" if ("Ring" in d["stage"] or "Trophozoite" in d["stage"]) else "#ffffff"
+
+            if show_phase_col:
+                rcols = st.columns([0.8, 1.7, 1.4, 2.3, 1.4, 0.5, 0.5, 0.5])
+                img_c, dt_c, res_c, ph_c, conf_c, b1, b2, b3 = rcols
+            else:
+                rcols = st.columns([0.9, 2.0, 1.5, 2.2, 0.53, 0.53, 0.54])
+                img_c, dt_c, res_c, conf_c, b1, b2, b3 = rcols
+                ph_c = None
+
+            with img_c:
+                if b64_src:
+                    st.image(base64.b64decode(b64_src), width=56)
+            with dt_c:
+                st.markdown(f"<div class='fw-semibold' style='font-size:13.5px;'>{d['date_part']}</div><div class='text-muted small'>{d['time_part']}</div>", unsafe_allow_html=True)
+            with res_c:
+                st.markdown(f'<span class="badge-pill-custom {res_class}"><i class="fas fa-{icon_name}"></i> {d["result"]}</span>', unsafe_allow_html=True)
+            if ph_c is not None:
+                with ph_c:
+                    st.markdown(
+                        f'<span class="badge rounded-pill px-2 py-1" style="background:{stage_badge_bg};color:{stage_text_col};font-size:11.5px;">'
+                        f'{d["stage"]}</span>'
+                        f'<div class="text-muted small mt-1">Match: {stage_conf_pct:.1f}%</div>',
+                        unsafe_allow_html=True,
+                    )
+            with conf_c:
+                st.markdown(
+                    f"<div style='display:flex;align-items:center;gap:8px;padding-top:6px;'>"
+                    f"<div style='flex:1;height:6px;background:#e5e7eb;border-radius:999px;'>"
+                    f"<div style='width:{conf_pct:.1f}%;height:6px;background:{bar_bg};border-radius:999px;'></div></div>"
+                    f"<span class='fw-semibold small'>{conf_pct:.1f}%</span></div>",
+                    unsafe_allow_html=True,
+                )
+            with b1:
+                st.markdown('<span class="act-blue" style="display:none;"></span>', unsafe_allow_html=True)
+                if st.button("👁", key=f"{key_prefix}_v_{d['id']}", help="View Details", use_container_width=True):
+                    st.session_state.selected_record_id = d["id"]
+                    st.rerun()
+            with b2:
+                st.markdown('<span class="act-blue" style="display:none;"></span>', unsafe_allow_html=True)
+                rep_html = generate_medical_report_html(
+                    result_str=d["result"],
+                    confidence_float=d["confidence"],
+                    stage_name=d["stage"],
+                    img_b64=d.get("b64", ""),
+                    heatmap_b64=d.get("heatmap_b64", ""),
+                    report_id=d["id"],
+                    date_str=f"{d['date_part']} {d['time_part']}",
+                )
+                st.download_button(
+                    "⬇",
+                    data=rep_html,
+                    file_name=f"MalariaScope_Report_{d['id']}_{d['result']}.html",
+                    mime="text/html",
+                    key=f"{key_prefix}_d_{d['id']}",
+                    help="Download Report",
+                    use_container_width=True,
+                )
+            with b3:
+                st.markdown('<span class="act-red" style="display:none;"></span>', unsafe_allow_html=True)
+                if st.button("🗑", key=f"{key_prefix}_x_{d['id']}", help="Delete", use_container_width=True):
+                    try_delete_sqlite_detection(d["id"])
+                    st.session_state["session_detections"] = [x for x in detections if x["id"] != d["id"]]
+                    if st.session_state.get("selected_record_id") == d["id"]:
+                        st.session_state.selected_record_id = None
+                    st.rerun()
+
+        if total_pages > 1:
+            p_spacer, p_prev, p_info, p_next = st.columns([3, 1, 1.4, 1])
+            with p_prev:
+                if st.button("Previous", disabled=(curr_page <= 1), key=f"{key_prefix}_prev_pg", use_container_width=True):
+                    st.session_state[page_state_key] = curr_page - 1
+                    st.rerun()
+            with p_info:
+                st.markdown(f"<div class='text-center small text-muted pt-2'>Page {curr_page} / {total_pages}</div>", unsafe_allow_html=True)
+            with p_next:
+                if st.button("Next", disabled=(curr_page >= total_pages), key=f"{key_prefix}_next_pg", use_container_width=True):
+                    st.session_state[page_state_key] = curr_page + 1
+                    st.rerun()
+
+
+# ─── Page 0: Home (1st Image Exact Match - home.html + style.css) ─────────────
 def page_home():
-    render_top_header()
     hero_img_b64 = load_static_b64(STATIC_IMG_DIR, "pexels-photo-256262.webp")
     hero_bg_b64 = load_static_b64(STATIC_CSS_DIR, "hero-background.jpg")
     demo_img_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
 
-    hero_bg_css = (
-        f"linear-gradient(rgba(15, 23, 42, 0.78), rgba(30, 58, 138, 0.84)), url('data:image/jpeg;base64,{hero_bg_b64}') center/cover no-repeat"
+    # Top sticky white navbar matching Image 1
+    nav_brand, nav_home, nav_feat, nav_phases, nav_about, nav_contact, nav_login, nav_signup = st.columns([2.5, 0.7, 0.8, 1.0, 0.7, 0.8, 0.85, 0.95])
+    with nav_brand:
+        st.markdown('<div class="home-brand pt-1"><i class="fas fa-microscope"></i><span>Malaria_Detection</span></div>', unsafe_allow_html=True)
+    with nav_home:
+        st.markdown('<span class="home-nav-link-pink" style="display:none;"></span>', unsafe_allow_html=True)
+        st.button("Home", key="hm_nav_home", use_container_width=True, on_click=_set_auth_view, args=("home",))
+    with nav_feat:
+        st.markdown('<span class="home-nav-link-pink" style="display:none;"></span>', unsafe_allow_html=True)
+        st.markdown('<div class="pt-2 text-center"><a href="#features" style="color:#d7195f;font-weight:600;text-decoration:none;">Features</a></div>', unsafe_allow_html=True)
+    with nav_phases:
+        st.markdown('<span class="home-nav-link-pink" style="display:none;"></span>', unsafe_allow_html=True)
+        st.button("Malaria Phases", key="hm_nav_phases", use_container_width=True, on_click=_login_demo, kwargs={"page": "Malaria Phases"})
+    with nav_about:
+        st.markdown('<div class="pt-2 text-center"><a href="#about" style="color:#d7195f;font-weight:600;text-decoration:none;">About</a></div>', unsafe_allow_html=True)
+    with nav_contact:
+        st.markdown('<div class="pt-2 text-center"><a href="#contact" style="color:#d7195f;font-weight:600;text-decoration:none;">Contact</a></div>', unsafe_allow_html=True)
+    with nav_login:
+        st.markdown('<span class="home-nav-btn-green" style="display:none;"></span>', unsafe_allow_html=True)
+        st.button("Login", key="hm_login_btn", use_container_width=True, on_click=_set_auth_view, args=("login",))
+    with nav_signup:
+        st.markdown('<span class="home-nav-btn-green" style="display:none;"></span>', unsafe_allow_html=True)
+        st.button("Sign Up", key="hm_signup_btn", use_container_width=True, on_click=_set_auth_view, args=("signup",))
+
+    # Hero Section matching Image 1 (hero-background.jpg + circular microscope icon + pink heading + buttons)
+    hero_bg_style = (
+        f"background: linear-gradient(rgba(19, 18, 18, 0.08), rgba(19, 18, 18, 0.12)), url('data:image/jpeg;base64,{hero_bg_b64}') no-repeat center center; background-size: cover;"
         if hero_bg_b64
-        else "linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%)"
+        else "background: linear-gradient(135deg, #c5e7f8, #e0f2fe);"
     )
-    hero_img_tag = (
-        f'<img src="data:image/webp;base64,{hero_img_b64}" style="width:100%;max-width:340px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,0.4);" alt="Microscope Blood Sample">'
+    hero_circle = (
+        f'<img src="data:image/webp;base64,{hero_img_b64}" style="width:96px;height:96px;object-fit:cover;border-radius:50%;padding:8px;background:rgba(255,255,255,0.22);box-shadow:0 4px 15px rgba(0,0,0,0.3);margin-bottom:18px;" alt="Microscope Blood Sample">'
         if hero_img_b64 else ""
     )
 
     st.markdown(f"""
-<div style="background:{hero_bg_css}; color:#ffffff; border-radius:16px; padding:2.5rem; box-shadow:0 10px 25px rgba(37, 99, 235, 0.2);" class="mb-4">
+<div style="{hero_bg_style} min-height: 76vh; display:flex; align-items:center; justify-content:center; text-align:center; border-radius:8px; padding:40px 20px; margin-bottom:24px;">
+    <div style="max-width:820px;">
+        {hero_circle}
+        <h1 style="color:#d7195f; font-size:2.9rem; font-weight:700; margin-bottom:16px; line-height:1.25;">Malaria Detection Made Easy</h1>
+        <p style="color:#0e0e0e; font-size:1.08rem; font-weight:500; margin-bottom:28px;">
+            Detect malaria with high accuracy using our AI-powered deep learning system. Fast, reliable, and secure.
+        </p>
+        <div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;">
+            <a href="#try-demo-section" style="background:linear-gradient(135deg,#00c6ff,#0072ff);color:#fff;padding:13px 30px;border-radius:50px;font-weight:700;text-decoration:none;letter-spacing:1px;box-shadow:0 8px 16px rgba(0,0,0,0.2);">TRY DEMO</a>
+            <a href="#learn-more" style="background:rgba(255,255,255,0.2);border:2px solid #aecaed;color:#0072ff;padding:12px 28px;border-radius:50px;font-weight:700;text-decoration:none;letter-spacing:1px;">LEARN MORE</a>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+    # Action bar directly under hero for instant navigation
+    c_sp1, c_b1, c_b2, c_sp2 = st.columns([2, 1.5, 1.5, 2])
+    with c_b1:
+        st.button("TRY DEMO (LOGIN)", type="primary", use_container_width=True, key="hero_try_demo", on_click=_set_auth_view, args=("login",))
+    with c_b2:
+        st.button("OPEN DASHBOARD DEMO", use_container_width=True, key="hero_open_dash", on_click=_login_demo, kwargs={"page": "Dashboard"})
+
+    st.markdown("""
+<div id="features" style="padding:40px 20px;">
+    <h2 class="text-center fw-bold mb-4" style="color:#d7195f;">Features</h2>
+    <div class="row g-4">
+        <div class="col-md-4"><div class="white-card text-center h-100" style="background:#cbe0f6;"><div class="text-primary mb-3" style="font-size:2.4rem;"><i class="fas fa-upload"></i></div><h4 class="fw-semibold mb-2">Upload Image</h4><p class="small mb-0">Easily upload a blood cell image from your microscope or mobile device to begin analysis.</p></div></div>
+        <div class="col-md-4"><div class="white-card text-center h-100" style="background:#cbe0f6;"><div class="text-success mb-3" style="font-size:2.4rem;"><i class="fas fa-brain"></i></div><h4 class="fw-semibold mb-2">AI-Powered Analysis</h4><p class="small mb-0">Our advanced CNN model processes the image to detect malaria parasites with high precision.</p></div></div>
+        <div class="col-md-4"><div class="white-card text-center h-100" style="background:#cbe0f6;"><div class="text-info mb-3" style="font-size:2.4rem;"><i class="fas fa-chart-line"></i></div><h4 class="fw-semibold mb-2">Instant Results</h4><p class="small mb-0">Receive reliable, real-time diagnostic results along with confidence levels in just seconds.</p></div></div>
+    </div>
+</div>
+
+<div style="background:#f8fafc;padding:48px 24px;border-radius:12px;" class="mb-4">
+    <h2 class="text-center fw-bold mb-2" style="color:#1e293b;">Phases of Malaria &amp; Staging</h2>
+    <p class="text-center text-muted small mb-4">Our AI identifies not just infection status, but the exact developmental intraerythrocytic phase to guide treatment urgency.</p>
+    <div class="row g-3">
+        <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #0dcaf0;"><span class="small fw-bold text-info text-uppercase">Phase 1 (0 - 18h)</span><h5 class="fw-semibold mt-1">Ring Stage</h5><p class="small text-muted mb-0">Early signet-ring trophozoite with delicate cytoplasm loop and chromatin dot. Optimal window for standard ACT.</p></div></div>
+        <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #ffc107;"><span class="small fw-bold text-warning text-uppercase">Phase 2 (18 - 36h)</span><h5 class="fw-semibold mt-1">Trophozoite</h5><p class="small text-muted mb-0">Active feeding stage with amoeboid cytoplasm and dark hemozoin pigment grains metabolizing hemoglobin.</p></div></div>
+        <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #dc3545;"><span class="small fw-bold text-danger text-uppercase">Phase 3 (36 - 48h)</span><h5 class="fw-semibold mt-1">Schizont Stage</h5><p class="small text-muted mb-0">Multinucleated asexual division with 8-24 merozoites ready to rupture host erythrocyte, triggering fever spikes.</p></div></div>
+        <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #0d6efd;"><span class="small fw-bold text-primary text-uppercase">Phase 4 (Sexual)</span><h5 class="fw-semibold mt-1">Gametocyte</h5><p class="small text-muted mb-0">Elongated crescent or banana-shaped sexual stage infectious to female Anopheles mosquitoes.</p></div></div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+    # Demo section with th.jpeg
+    demo_tag = f'<img src="data:image/jpeg;base64,{demo_img_b64}" class="img-fluid rounded shadow" style="max-height:260px;" alt="Blood cell demo">' if demo_img_b64 else ""
+    st.markdown(f"""
+<div id="try-demo-section" class="white-card mb-4" style="background:#cbe0f6;">
+    <h2 class="text-center fw-bold mb-4" style="color:#d7195f;">Try Our Demo</h2>
     <div class="row align-items-center g-4">
-        <div class="col-md-5 text-center">{hero_img_tag}</div>
+        <div class="col-md-5 text-center">{demo_tag}</div>
         <div class="col-md-7">
-            <h1 class="fw-bold mb-3" style="font-size: 2.3rem;">Malaria Detection Made Easy</h1>
-            <p class="mb-0" style="font-size: 1.05rem; color: rgba(255,255,255,0.9);">
-                Detect malaria with high accuracy using our AI-powered deep learning system. Fast, reliable, and secure.
-            </p>
-        </div>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-    b1, b2, b3 = st.columns([1.2, 1.4, 3.8])
-    with b1:
-        if st.button("Try Demo", type="primary", use_container_width=True, key="home_go_dash"):
-            st.session_state.current_page = "Dashboard"
-            st.rerun()
-    with b2:
-        if st.button("Explore Phases Guide", use_container_width=True, key="home_go_phases"):
-            st.session_state.current_page = "Malaria Phases"
-            st.rerun()
-
-    st.markdown("""
-<h3 class="fw-bold text-center mt-4 mb-3" style="color:#1e293b;">Features</h3>
-<div class="row g-4 mb-4">
-    <div class="col-md-4">
-        <div class="white-card text-center h-100">
-            <div class="text-primary mb-3" style="font-size:2.4rem;"><i class="fas fa-upload"></i></div>
-            <h5 class="fw-semibold mb-2">Upload Image</h5>
-            <p class="text-muted small mb-0">Easily upload a blood cell image from your microscope or mobile device to begin analysis.</p>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="white-card text-center h-100">
-            <div class="text-success mb-3" style="font-size:2.4rem;"><i class="fas fa-brain"></i></div>
-            <h5 class="fw-semibold mb-2">AI-Powered Analysis</h5>
-            <p class="text-muted small mb-0">Our advanced CNN model processes the image to detect malaria parasites with high precision.</p>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="white-card text-center h-100">
-            <div class="text-info mb-3" style="font-size:2.4rem;"><i class="fas fa-chart-line"></i></div>
-            <h5 class="fw-semibold mb-2">Instant Results</h5>
-            <p class="text-muted small mb-0">Receive reliable, real-time diagnostic results along with confidence levels in just seconds.</p>
+            <h3 class="fw-bold mb-2">Experience the Power of AI Diagnosis</h3>
+            <p class="mb-0">Test our system with sample images or upload your own to see how it works.</p>
         </div>
     </div>
 </div>
 
-<h3 class="fw-bold text-center mt-4 mb-2" style="color:#1e293b;">Phases of Malaria & Staging</h3>
-<p class="text-center text-muted small mb-4">Our AI identifies not just infection status, but the exact developmental intraerythrocytic phase to guide treatment urgency.</p>
-<div class="row g-3 mb-4">
-    <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #0dcaf0;"><span class="small fw-bold text-info text-uppercase">Phase 1 (0 - 18h)</span><h5 class="fw-semibold mt-1">Ring Stage</h5><p class="small text-muted mb-0">Early signet-ring trophozoite with delicate cytoplasm loop and chromatin dot. Optimal window for standard ACT.</p></div></div>
-    <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #ffc107;"><span class="small fw-bold text-warning text-uppercase">Phase 2 (18 - 36h)</span><h5 class="fw-semibold mt-1">Trophozoite</h5><p class="small text-muted mb-0">Active feeding stage with amoeboid cytoplasm and dark hemozoin pigment grains metabolizing hemoglobin.</p></div></div>
-    <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #dc3545;"><span class="small fw-bold text-danger text-uppercase">Phase 3 (36 - 48h)</span><h5 class="fw-semibold mt-1">Schizont Stage</h5><p class="small text-muted mb-0">Multinucleated asexual division with 8-24 merozoites ready to rupture host erythrocyte, triggering fever spikes.</p></div></div>
-    <div class="col-md-3"><div class="white-card h-100" style="border-top:4px solid #0d6efd;"><span class="small fw-bold text-primary text-uppercase">Phase 4 (Sexual)</span><h5 class="fw-semibold mt-1">Gametocyte</h5><p class="small text-muted mb-0">Elongated crescent or banana-shaped sexual stage infectious to female Anopheles mosquitoes.</p></div></div>
-</div>
-""", unsafe_allow_html=True)
-
-    demo_col1, demo_col2 = st.columns([1, 1.4], gap="medium")
-    with demo_col1:
-        if demo_img_b64:
-            st.image(base64.b64decode(demo_img_b64), caption="Sample Blood Cell Smear", use_container_width=True)
-    with demo_col2:
-        st.markdown("""
-<div class="white-card h-100">
-    <h4 class="fw-bold mb-2">Try Our Demo</h4>
-    <h5 class="fw-semibold text-primary mb-2">Experience the Power of AI Diagnosis</h5>
-    <p class="text-muted small mb-3">Test our system with sample images or upload your own to see how it works.</p>
-</div>
-""", unsafe_allow_html=True)
-        if st.button("Run Live Demo on Sample Cell", type="primary", key="home_demo_run"):
-            sample_path = os.path.join(STATIC_IMG_DIR, "th.jpeg")
-            if os.path.exists(sample_path):
-                with st.spinner("Running CNN + Grad-CAM demo..."):
-                    demo_res = run_analysis(Image.open(sample_path), check_blur=False)
-                    st.session_state["active_result"] = demo_res
-                    record_new_detection(demo_res)
-                    st.session_state.current_page = "Dashboard"
-                    st.rerun()
-
-    st.markdown("""
-<div class="about-banner mt-4 mb-4">
-    <h3 class="fw-bold mb-2">About MalariaScope</h3>
-    <p class="mb-2" style="color:rgba(255,255,255,0.88);">Developed as a B.Tech Computer Science Engineering project at Parul University, MalariaScope leverages deep learning to provide accessible malaria diagnosis.</p>
-    <p class="mb-4" style="color:rgba(255,255,255,0.88);">Our CNN model was trained on 27,558 images from the NIH dataset, achieving clinical-grade accuracy.</p>
-    <div class="row text-center g-3">
-        <div class="col-md-4"><div class="p-3 rounded" style="background:rgba(255,255,255,0.08);"><h2 class="fw-bold text-info mb-0">97.01%</h2><small>Accuracy</small></div></div>
-        <div class="col-md-4"><div class="p-3 rounded" style="background:rgba(255,255,255,0.08);"><h2 class="fw-bold text-success mb-0">27,558+</h2><small>Training Images</small></div></div>
-        <div class="col-md-4"><div class="p-3 rounded" style="background:rgba(255,255,255,0.08);"><h2 class="fw-bold text-warning mb-0">2.99%</h2><small>False Positive Rate</small></div></div>
+<div id="about" class="white-card mb-4 text-center">
+    <h2 class="fw-bold mb-3" style="color:#d7195f;">About MalariaScope</h2>
+    <p class="mb-2">Developed as a B.Tech Computer Science Engineering project at Parul University, MalariaScope leverages deep learning to provide accessible malaria diagnosis.</p>
+    <p class="mb-4">Our CNN model was trained on 27,558 images from the NIH dataset, achieving clinical-grade accuracy.</p>
+    <div class="row g-3">
+        <div class="col-md-4"><h2 class="fw-bold text-success mb-0">97.01%</h2><small class="text-muted">Accuracy</small></div>
+        <div class="col-md-4"><h2 class="fw-bold text-success mb-0">27,558+</h2><small class="text-muted">Training Images</small></div>
+        <div class="col-md-4"><h2 class="fw-bold text-success mb-0">2.99%</h2><small class="text-muted">False Positive Rate</small></div>
     </div>
 </div>
 
-<div class="white-card mb-4">
-    <h4 class="fw-bold mb-2">Learn More About This Project</h4>
-    <p class="text-muted small mb-3">
+<div id="learn-more" class="white-card mb-4">
+    <h3 class="fw-bold mb-2" style="color:#d7195f;">Learn More About This Project</h3>
+    <p class="small mb-3">
         This project is a deep learning-based malaria detection system. It uses a Convolutional Neural Network (CNN) to analyze blood smear images and detect the presence of malaria parasites. The goal is to assist medical professionals with faster and more accurate diagnosis.
     </p>
     <h6 class="fw-bold">Key Features:</h6>
-    <ul class="small text-muted mb-0">
+    <ul class="small mb-0">
         <li>Image upload and analysis</li>
         <li>Accurate prediction with trained CNN model</li>
         <li>Interactive user interface</li>
@@ -1434,16 +1421,107 @@ We respect your privacy and are committed to protecting your personal informatio
 """)
 
     st.markdown("""
-<div class="white-card mt-3">
-    <div class="row g-3 small text-muted">
-        <div class="col-md-6"><strong>Contact:</strong> Panditi Akhil · Parul University, Vadodara · <code>panditiakhilnaidu@gmail.com</code></div>
-        <div class="col-md-6 text-md-end">© 2025 Malaria Detection. B.Tech CSE Project.</div>
+<div id="contact" class="white-card mt-3" style="background:#0f172a;color:#ffffff;">
+    <div class="row g-3 small">
+        <div class="col-md-6">
+            <strong>Malaria Detection</strong> · AI-powered malaria detection system for accurate diagnosis.<br>
+            <span style="color:#94a3b8;">Panditi Akhil · Parul University, Vadodara · panditiakhilnaidu@gmail.com</span>
+        </div>
+        <div class="col-md-6 text-md-end" style="color:#94a3b8;">
+            © 2025 Malaria Detection. B.Tech CSE Project.
+        </div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
 
-# ─── Page 1: Dashboard (Exact dashboard.html Layout & Colors) ──────────────────
+# ─── Login / Sign Up View (2nd Image Exact Match - login.html + auth.css) ─────
+def page_auth(view="login"):
+    logo_b64 = load_static_b64(STATIC_IMG_DIR, "logo.svg")
+    logo_html = (
+        f'<img src="data:image/svg+xml;base64,{logo_b64}" alt="Logo" style="width:64px;height:64px;margin-bottom:12px;">'
+        if logo_b64 else '<i class="fas fa-microscope fa-3x text-primary mb-2"></i>'
+    )
+
+    _, card_col, _ = st.columns([1.2, 1.3, 1.2])
+    with card_col:
+        with st.container(border=True):
+            st.markdown('<span class="auth-card-marker" style="display:none;"></span>', unsafe_allow_html=True)
+            if view == "login":
+                st.markdown(f"""
+<div class="text-center mb-3">
+    {logo_html}
+    <h2 class="fw-bold mb-1" style="color:#1e293b;font-size:1.75rem;">Welcome Back</h2>
+    <p class="text-muted small mb-0">Sign in to continue to your dashboard</p>
+</div>
+""", unsafe_allow_html=True)
+                with st.form("login_form"):
+                    email = st.text_input("Email Address", value=st.session_state.get("user_email", "dhruvakumarpattipati@gmail.com"), key="login_email_in")
+                    password = st.text_input("Password", type="password", value="demo1234", key="login_pw_in")
+                    c_rem, c_fgt = st.columns([1.2, 1.0])
+                    with c_rem:
+                        st.checkbox("Remember me", value=False, key="login_rem_cb")
+                    with c_fgt:
+                        st.markdown("<div class='text-end pt-2'><a href='#' style='color:#2563eb;font-size:0.85rem;text-decoration:none;'>Forgot password?</a></div>", unsafe_allow_html=True)
+                    if st.form_submit_button("Sign In", type="primary", use_container_width=True):
+                        if email.strip() and password:
+                            st.session_state.user_email = email.strip()
+                            st.session_state.logged_in = True
+                            st.session_state.current_page = "Dashboard"
+                            st.rerun()
+                        else:
+                            st.error("Email and password are required.")
+
+                st.markdown("<div class='text-center text-muted small my-2'>or</div>", unsafe_allow_html=True)
+                st.button(
+                    "G  Sign in with Google",
+                    key="google_login_btn",
+                    use_container_width=True,
+                    on_click=_login_demo,
+                    kwargs={"email": "google-user@example.com", "name": "dk", "page": "Dashboard"},
+                )
+
+                b_sp, b_sw, b_hm = st.columns([1, 1.3, 1])
+                with b_sw:
+                    st.button("Sign up", key="switch_to_signup", use_container_width=True, on_click=_set_auth_view, args=("signup",))
+                with b_hm:
+                    st.button("Home", key="login_back_home", use_container_width=True, on_click=_set_auth_view, args=("home",))
+            else:
+                st.markdown(f"""
+<div class="text-center mb-3">
+    {logo_html}
+    <h2 class="fw-bold mb-1" style="color:#1e293b;font-size:1.75rem;">Create Account</h2>
+    <p class="text-muted small mb-0">Join us to start detecting malaria</p>
+</div>
+""", unsafe_allow_html=True)
+                with st.form("signup_form"):
+                    uname = st.text_input("Username", value="dk", key="su_name_in")
+                    email_s = st.text_input("Email Address", value="dhruvakumarpattipati@gmail.com", key="su_email_in")
+                    pw_s = st.text_input("Password", type="password", value="demo1234", key="su_pw_in")
+                    conf_s = st.text_input("Confirm Password", type="password", value="demo1234", key="su_conf_in")
+                    agree = st.checkbox("I agree to the Terms of Service", value=True, key="su_agree_cb")
+                    if st.form_submit_button("Create Account", type="primary", use_container_width=True):
+                        if not uname.strip() or not email_s.strip() or not pw_s:
+                            st.error("All fields are required.")
+                        elif pw_s != conf_s:
+                            st.error("Passwords do not match.")
+                        elif not agree:
+                            st.error("Please agree to the Terms of Service.")
+                        else:
+                            st.session_state.user_name = uname.strip()
+                            st.session_state.user_email = email_s.strip()
+                            st.session_state.logged_in = True
+                            st.session_state.current_page = "Dashboard"
+                            st.rerun()
+
+                b_sp, b_sw, b_hm = st.columns([1, 1.3, 1])
+                with b_sw:
+                    st.button("Sign in", key="switch_to_login", use_container_width=True, on_click=_set_auth_view, args=("login",))
+                with b_hm:
+                    st.button("Home", key="signup_back_home", use_container_width=True, on_click=_set_auth_view, args=("home",))
+
+
+# ─── Page 1: Dashboard (Exact dashboard.html Layout & Video Match) ─────────────
 def page_dashboard(detections):
     render_top_header()
 
@@ -1528,7 +1606,6 @@ def page_dashboard(detections):
         if uploaded_file is not None:
             upload_sig = f"{uploaded_file.name}:{uploaded_file.size}"
             pil_img = Image.open(uploaded_file)
-            st.image(pil_img, caption=f"Preview: {uploaded_file.name}", width=220)
             if st.session_state.get("last_dash_upload_key") != upload_sig:
                 with st.spinner("Analyzing image..."):
                     new_res = run_analysis(
@@ -1555,7 +1632,9 @@ def page_dashboard(detections):
     with col_result:
         active_res = st.session_state.get("active_result")
         if active_res:
-            render_analysis_result_card(active_res, key_prefix="dash")
+            with st.container(border=True):
+                st.markdown("<h5 class='fw-semibold mb-3' style='font-size:16px;color:#1e293b;'>Analysis Results</h5>", unsafe_allow_html=True)
+                render_analysis_result_card(active_res, key_prefix="dash")
         else:
             st.markdown("""
 <div class="white-card" style="min-height: 295px; display: flex; flex-direction: column; justify-content: center;">
@@ -1567,27 +1646,82 @@ def page_dashboard(detections):
 </div>
 """, unsafe_allow_html=True)
 
-    render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses")
+    render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses", show_phase_col=False)
 
 
-# ─── Page 2: New Analysis (Exact new_analysis.html Layout + Batch) ────────────
+# ─── Page 2: New Analysis (Exact Video 00:14-00:40 Layout + Batch Toggle) ──────
 def page_new_analysis():
     render_top_header()
-    st.markdown("""
+
+    h1, h2 = st.columns([4.2, 1.1])
+    with h1:
+        st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
-        <i class="fas fa-flask text-primary me-2"></i>New Analysis
-    </h2>
+    <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">New Analysis</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Upload and analyze blood smear images for malaria detection.</p>
 </div>
 """, unsafe_allow_html=True)
+    with h2:
+        st.write("")
+        if st.button("Batch Upload", key="toggle_batch_btn", use_container_width=True):
+            st.session_state.show_batch_panel = not st.session_state.get("show_batch_panel", False)
+            st.rerun()
 
-    tab_single, tab_batch = st.tabs(["Single Slide Analysis", "Batch Upload (Max 50 Images)"])
+    if st.session_state.get("show_batch_panel", False):
+        with st.container(border=True):
+            st.subheader("Batch Upload (Max 50 Images)")
+            batch_files = st.file_uploader(
+                "Drop multiple images here or click to browse",
+                type=["png", "jpg", "jpeg", "tiff", "bmp"],
+                accept_multiple_files=True,
+                key="batch_uploader",
+            )
+            if batch_files:
+                if len(batch_files) > 50:
+                    st.error("Maximum 50 images allowed per batch.")
+                else:
+                    st.info(f"Selected {len(batch_files)} image(s) ready.")
+                    if st.button("Analyze Batch", type="primary", key="run_batch_btn"):
+                        batch_out = []
+                        progress_bar = st.progress(0.0)
+                        for idx, bf in enumerate(batch_files):
+                            pil_im = Image.open(bf)
+                            res = run_analysis(
+                                pil_im,
+                                check_blur=st.session_state.blur_check_enabled,
+                                blur_threshold=st.session_state.blur_threshold,
+                            )
+                            res["filename"] = bf.name
+                            batch_out.append(res)
+                            record_new_detection(res)
+                            progress_bar.progress((idx + 1) / len(batch_files))
+                        st.session_state["batch_results"] = batch_out
+                        st.rerun()
 
-    with tab_single:
-        col_left, col_right = st.columns([1.25, 1.0], gap="medium")
-        with col_left:
-            st.markdown("""
+            batch_results = st.session_state.get("batch_results")
+            if batch_results:
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Total Images", len(batch_results))
+                m2.metric("Parasitized", sum(1 for r in batch_results if r["result"] == "Parasitized"))
+                m3.metric("Uninfected", sum(1 for r in batch_results if r["result"] == "Uninfected"))
+                m4.metric("Uncertain", sum(1 for r in batch_results if r["result"] == "Uncertain"))
+
+                csv_buf = io.StringIO()
+                writer = csv.writer(csv_buf)
+                writer.writerow(["Filename", "Result", "Confidence", "Parasite_Phase", "Phase_Confidence", "Message"])
+                for r in batch_results:
+                    writer.writerow([r.get("filename", ""), r["result"], f"{r['confidence']*100:.1f}%", r["stage_name"], f"{r['stage_conf']*100:.1f}%", r.get("message", "")])
+                st.download_button(
+                    "Download Batch CSV Report",
+                    data=csv_buf.getvalue(),
+                    file_name=f"malaria_batch_report_{datetime.now().strftime('%Y-%m-%d')}.csv",
+                    mime="text/csv",
+                    key="dl_batch_csv",
+                )
+
+    col_left, col_right = st.columns([1.4, 1.0], gap="medium")
+    with col_left:
+        st.markdown("""
 <div class="white-card mb-2">
     <h5 class="fw-semibold mb-3">Upload Image</h5>
     <div class="upload-area-box">
@@ -1598,42 +1732,41 @@ def page_new_analysis():
     </div>
 </div>
 """, unsafe_allow_html=True)
-            up_file = st.file_uploader(
-                "Choose a blood smear image",
-                type=["png", "jpg", "jpeg", "tiff", "bmp"],
-                key="new_analysis_single_uploader",
-                label_visibility="collapsed",
-            )
-            if up_file is not None:
-                up_sig = f"{up_file.name}:{up_file.size}"
-                pil_img = Image.open(up_file)
-                st.image(pil_img, caption=up_file.name, use_container_width=True)
-                bypass_blur = st.checkbox("Bypass blur quality check", value=False, key="bypass_blur_single")
-                if st.session_state.get("last_new_upload_key") != up_sig:
-                    with st.spinner("Analyzing blood smear slide..."):
-                        res = run_analysis(
-                            pil_img,
-                            check_blur=(st.session_state.blur_check_enabled and not bypass_blur),
-                            blur_threshold=st.session_state.blur_threshold,
-                        )
-                        st.session_state["active_result"] = res
-                        st.session_state["last_new_upload_key"] = up_sig
-                        record_new_detection(res)
-                        st.rerun()
+        up_file = st.file_uploader(
+            "Choose a blood smear image",
+            type=["png", "jpg", "jpeg", "tiff", "bmp"],
+            key="new_analysis_single_uploader",
+            label_visibility="collapsed",
+        )
+        if up_file is not None:
+            up_sig = f"{up_file.name}:{up_file.size}"
+            pil_img = Image.open(up_file)
+            bypass_blur = st.checkbox("Bypass blur quality check", value=False, key="bypass_blur_single")
+            if st.session_state.get("last_new_upload_key") != up_sig:
+                with st.spinner("Analyzing image..."):
+                    res = run_analysis(
+                        pil_img,
+                        check_blur=(st.session_state.blur_check_enabled and not bypass_blur),
+                        blur_threshold=st.session_state.blur_threshold,
+                    )
+                    st.session_state["active_result"] = res
+                    st.session_state["last_new_upload_key"] = up_sig
+                    record_new_detection(res)
+                    st.rerun()
 
-                if st.button("Analyze Slide", type="primary", use_container_width=True, key="new_analyze_btn"):
-                    with st.spinner("Running CNN classification, Grad-CAM, and morphological phase staging..."):
-                        res = run_analysis(
-                            pil_img,
-                            check_blur=(st.session_state.blur_check_enabled and not bypass_blur),
-                            blur_threshold=st.session_state.blur_threshold,
-                        )
-                        st.session_state["active_result"] = res
-                        record_new_detection(res)
-                        st.rerun()
+            if st.button("Re-analyze Slide", type="primary", use_container_width=True, key="new_analyze_btn"):
+                with st.spinner("Analyzing image..."):
+                    res = run_analysis(
+                        pil_img,
+                        check_blur=(st.session_state.blur_check_enabled and not bypass_blur),
+                        blur_threshold=st.session_state.blur_threshold,
+                    )
+                    st.session_state["active_result"] = res
+                    record_new_detection(res)
+                    st.rerun()
 
-        with col_right:
-            st.markdown("""
+    with col_right:
+        st.markdown("""
 <div class="white-card mb-3">
     <h5 class="fw-semibold mb-3">Guidelines</h5>
     <div class="small mb-2"><i class="fas fa-check-circle text-success me-2"></i>Use clear, well-focused images</div>
@@ -1642,94 +1775,19 @@ def page_new_analysis():
     <div class="small mb-0"><i class="fas fa-check-circle text-success me-2"></i>Supported formats: PNG, JPG, TIFF, BMP</div>
 </div>
 """, unsafe_allow_html=True)
-            active_res = st.session_state.get("active_result")
-            if active_res:
+        active_res = st.session_state.get("active_result")
+        if active_res:
+            with st.container(border=True):
+                st.markdown("<h5 class='fw-semibold mb-3'>Analysis Results</h5>", unsafe_allow_html=True)
                 render_analysis_result_card(active_res, key_prefix="new")
-            else:
-                st.markdown("""
+        else:
+            st.markdown("""
 <div class="white-card text-center py-5">
+    <h5 class="fw-semibold mb-3 text-start">Analysis Results</h5>
     <i class="fas fa-image fa-3x mb-3" style="color: #cbd5e1;"></i>
     <p class="text-muted mb-0">No image selected for analysis</p>
 </div>
 """, unsafe_allow_html=True)
-
-    with tab_batch:
-        st.markdown("""
-<div class="white-card mb-3">
-    <h5 class="fw-semibold mb-1"><i class="fas fa-layer-group text-primary me-2"></i>Batch Upload</h5>
-    <p class="text-muted small mb-0">Drop multiple images here or click to browse (max 50 images). Supported formats: PNG, JPG, JPEG, TIFF, BMP.</p>
-</div>
-""", unsafe_allow_html=True)
-        batch_files = st.file_uploader(
-            "Upload multiple blood smear images",
-            type=["png", "jpg", "jpeg", "tiff", "bmp"],
-            accept_multiple_files=True,
-            key="batch_uploader",
-        )
-        if batch_files:
-            if len(batch_files) > 50:
-                st.error("Maximum 50 images allowed per batch.")
-            else:
-                st.info(f"Selected {len(batch_files)} image(s) ready for batch analysis.")
-                if st.button("Analyze Batch", type="primary", key="run_batch_btn"):
-                    batch_out = []
-                    progress_bar = st.progress(0.0)
-                    for idx, bf in enumerate(batch_files):
-                        pil_im = Image.open(bf)
-                        res = run_analysis(
-                            pil_im,
-                            check_blur=st.session_state.blur_check_enabled,
-                            blur_threshold=st.session_state.blur_threshold,
-                        )
-                        res["filename"] = bf.name
-                        batch_out.append(res)
-                        record_new_detection(res)
-                        progress_bar.progress((idx + 1) / len(batch_files))
-                    st.session_state["batch_results"] = batch_out
-                    st.rerun()
-
-        batch_results = st.session_state.get("batch_results")
-        if batch_results:
-            total_b = len(batch_results)
-            par_b = sum(1 for r in batch_results if r["result"] == "Parasitized")
-            uni_b = sum(1 for r in batch_results if r["result"] == "Uninfected")
-            unc_b = sum(1 for r in batch_results if r["result"] == "Uncertain")
-
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Total Images", total_b)
-            m2.metric("Parasitized", par_b)
-            m3.metric("Uninfected", uni_b)
-            m4.metric("Uncertain / Blurry", unc_b)
-
-            csv_buf = io.StringIO()
-            writer = csv.writer(csv_buf)
-            writer.writerow(["Filename", "Result", "Confidence", "Parasite_Phase", "Phase_Confidence", "Message"])
-            for r in batch_results:
-                writer.writerow([
-                    r.get("filename", ""),
-                    r["result"],
-                    f"{r['confidence'] * 100:.1f}%",
-                    r["stage_name"],
-                    f"{r['stage_conf'] * 100:.1f}%",
-                    r.get("message", ""),
-                ])
-            st.download_button(
-                "Download Batch CSV Report",
-                data=csv_buf.getvalue(),
-                file_name=f"malaria_batch_report_{datetime.now().strftime('%Y-%m-%d')}.csv",
-                mime="text/csv",
-                key="dl_batch_csv",
-            )
-
-            for idx, r in enumerate(batch_results):
-                with st.expander(f"{r.get('filename', f'Slide {idx+1}')} — {r['result']} ({r['confidence'] * 100:.1f}%) | {r['stage_name']}"):
-                    c1, c2 = st.columns(2)
-                    with c1:
-                        st.image(r["rgb"], caption="Original", width=220)
-                    with c2:
-                        if r.get("overlay") is not None:
-                            st.image(r["overlay"], caption="Grad-CAM", width=220)
-                    st.write(r.get("message", ""))
 
 
 # ─── Page 3: Malaria Phases (100% Parity with phases.html) ────────────────────
@@ -2020,7 +2078,7 @@ def page_phases(detections):
 """, unsafe_allow_html=True)
 
 
-# ─── Page 4: Analysis History (Exact analysis_history.html) ───────────────────
+# ─── Page 4: Analysis History (Exact Video 00:53-01:00) ────────────────────────
 def page_history(detections):
     render_top_header()
     st.markdown("""
@@ -2031,10 +2089,10 @@ def page_history(detections):
     <p class="text-muted mb-0" style="font-size: 13.5px;">View, filter, and review your previous malaria detection and phase staging analyses.</p>
 </div>
 """, unsafe_allow_html=True)
-    render_detections_table(detections, per_page=15, key_prefix="hist", title="Complete Analysis History", show_phase_col=True)
+    render_detections_table(detections, per_page=15, key_prefix="hist", title="Analysis History Records", show_phase_col=True)
 
 
-# ─── Page 5: Statistics (Exact statistics.html Area+Line & Doughnut Charts) ───
+# ─── Page 5: Statistics (Exact Video 01:01-01:05) ──────────────────────────────
 def page_statistics(detections):
     render_top_header()
 
@@ -2085,7 +2143,7 @@ def page_statistics(detections):
                 <div class="kpi-icon-box kpi-icon-red mb-0 me-3"><i class="fas fa-virus"></i></div>
                 <div>
                     <h6 class="text-muted mb-1 small">Parasitized Cases</h6>
-                    <h2 class="mb-0 fw-bold text-danger">{parasitized}</h2>
+                    <h2 class="mb-0 fw-bold">{parasitized}</h2>
                 </div>
             </div>
             <div class="progress" style="height: 5px;"><div class="progress-bar bg-danger" style="width: {pct_p:.1f}%;"></div></div>
@@ -2097,7 +2155,7 @@ def page_statistics(detections):
                 <div class="kpi-icon-box kpi-icon-green mb-0 me-3"><i class="fas fa-shield-virus"></i></div>
                 <div>
                     <h6 class="text-muted mb-1 small">Uninfected (Healthy)</h6>
-                    <h2 class="mb-0 fw-bold text-success">{uninfected}</h2>
+                    <h2 class="mb-0 fw-bold">{uninfected}</h2>
                 </div>
             </div>
             <div class="progress" style="height: 5px;"><div class="progress-bar bg-success" style="width: {pct_u:.1f}%;"></div></div>
@@ -2165,9 +2223,9 @@ def page_statistics(detections):
 
             df_m = pd.DataFrame(list(month_map.values()))
             df_melt = df_m.melt(id_vars=["Month"], value_vars=["Total Analyzed", "Parasitized Positive"], var_name="Series", value_name="Count")
-            line_area = alt.Chart(df_melt).mark_area(line={"strokeWidth": 2.5}, opacity=0.18).encode(
+            line_area = alt.Chart(df_melt).mark_area(line={"strokeWidth": 2.5}, point=True, opacity=0.14).encode(
                 x=alt.X("Month:N", sort=months_order, title=None),
-                y=alt.Y("Count:Q", title="Cases"),
+                y=alt.Y("Count:Q", title=None),
                 color=alt.Color("Series:N", scale=alt.Scale(domain=["Total Analyzed", "Parasitized Positive"], range=["#2563eb", "#dc2626"]), legend=alt.Legend(orient="top")),
                 tooltip=["Month", "Series", "Count"],
             ).properties(height=300)
@@ -2210,7 +2268,7 @@ def page_statistics(detections):
         f"Gametocyte Stage (Transmission),{game_c}\n"
     )
     st.download_button(
-        "Export Report (CSV)",
+        "Export Report",
         data=stats_csv,
         file_name=f"malaria_statistics_report_{datetime.now().strftime('%Y-%m-%d')}.csv",
         mime="text/csv",
@@ -2223,23 +2281,21 @@ def page_documentation():
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
-        <i class="fas fa-book text-primary me-2"></i>Documentation
-    </h2>
+    <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">Documentation</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Learn how to use MalariaScope Pro effectively.</p>
 </div>
 """, unsafe_allow_html=True)
 
     nav_col, content_col = st.columns([0.32, 1.0], gap="medium")
     sections = [
-        ("Getting Started", "fa-rocket"),
-        ("Uploading Images", "fa-upload"),
-        ("Analysis Process", "fa-microscope"),
-        ("Interpreting Results", "fa-chart-bar"),
-        ("Managing History", "fa-history"),
-        ("Best Practices", "fa-check-circle"),
-        ("Troubleshooting", "fa-wrench"),
-        ("FAQ", "fa-question-circle"),
+        "Getting Started",
+        "Uploading Images",
+        "Analysis Process",
+        "Interpreting Results",
+        "Managing History",
+        "Best Practices",
+        "Troubleshooting",
+        "FAQ",
     ]
     if "doc_section" not in st.session_state:
         st.session_state.doc_section = "All Sections"
@@ -2249,7 +2305,7 @@ def page_documentation():
             if st.button("Show All Sections", key="doc_all", use_container_width=True, type=("primary" if st.session_state.doc_section == "All Sections" else "secondary")):
                 st.session_state.doc_section = "All Sections"
                 st.rerun()
-            for label, _ in sections:
+            for label in sections:
                 is_sel = st.session_state.doc_section == label
                 if st.button(label, key=f"doc_nav_{label}", use_container_width=True, type=("primary" if is_sel else "secondary")):
                     st.session_state.doc_section = label
@@ -2367,14 +2423,12 @@ def page_documentation():
                 st.markdown("Yes, you can export individual analysis results (HTML Medical Report) or generate comprehensive CSV reports from the History and Statistics pages.")
 
 
-# ─── Page 7: Settings (Exact settings.html + Photo Upload) ────────────────────
+# ─── Page 7: Settings (Exact Video 01:22-01:25) ────────────────────────────────
 def page_settings(detections):
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
-        <i class="fas fa-cog text-primary me-2"></i>Settings
-    </h2>
+    <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">Settings</h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Manage your account and application preferences.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -2387,7 +2441,7 @@ def page_settings(detections):
         if avatar_b64:
             avatar_el = f'<img src="data:image/jpeg;base64,{avatar_b64}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;margin:0 auto 1rem auto;display:block;border:3px solid #e5e7eb;" alt="Profile">'
         else:
-            avatar_el = f'<div style="width:110px;height:110px;border-radius:50%;background:#2563eb;color:#fff;font-size:36px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;">{(uname[:2] or "DK").upper()}</div>'
+            avatar_el = f'<div style="width:110px;height:110px;border-radius:50%;background:#f1f5f9;color:#1e293b;font-size:36px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;border:1px solid #cbd5e1;">{(uname[:2] or "DK").upper()}</div>'
         st.markdown(f"""
 <div class="white-card text-center mb-3">
     {avatar_el}
@@ -2395,7 +2449,7 @@ def page_settings(detections):
     <p class="text-muted small mb-0">{urole}</p>
 </div>
 """, unsafe_allow_html=True)
-        new_avatar = st.file_uploader("Change Profile Photo", type=["png", "jpg", "jpeg"], key="avatar_uploader")
+        new_avatar = st.file_uploader("Change Photo", type=["png", "jpg", "jpeg"], key="avatar_uploader")
         if new_avatar is not None:
             st.session_state.avatar_b64 = _encode_rgb_thumbnail_b64(Image.open(new_avatar), size=(200, 200))
             st.success("Profile photo updated!")
@@ -2459,66 +2513,8 @@ def page_settings(detections):
             with d3:
                 if st.button("Delete Account", use_container_width=True):
                     st.session_state.logged_in = False
+                    st.session_state.auth_view = "login"
                     st.rerun()
-
-
-# ─── Login / Sign Up View (Exact login.html / signup.html) ────────────────────
-def page_login():
-    logo_b64 = load_static_b64(STATIC_IMG_DIR, "logo.svg")
-    logo_html = f'<img src="data:image/svg+xml;base64,{logo_b64}" alt="Logo" style="width:52px;height:52px;margin-bottom:10px;">' if logo_b64 else '<i class="fas fa-microscope fa-3x text-primary mb-2"></i>'
-
-    st.markdown("<div style='max-width:440px;margin:3.5rem auto;'>", unsafe_allow_html=True)
-    with st.container(border=True):
-        tab_login, tab_signup = st.tabs(["Login", "Sign Up"])
-        with tab_login:
-            st.markdown(f"""
-<div class="text-center mb-3">
-    {logo_html}
-    <h3 class="fw-bold mb-1">Welcome Back</h3>
-    <p class="text-muted small">Sign in to continue to your dashboard</p>
-</div>
-""", unsafe_allow_html=True)
-            with st.form("login_form"):
-                email = st.text_input("Email Address", value=st.session_state.get("user_email", "researcher@malariascope.org"))
-                password = st.text_input("Password", type="password", value="demo1234")
-                st.checkbox("Remember me", value=True)
-                if st.form_submit_button("Sign In", type="primary", use_container_width=True):
-                    if email.strip() and password:
-                        st.session_state.user_email = email.strip()
-                        st.session_state.logged_in = True
-                        st.session_state.current_page = "Dashboard"
-                        st.rerun()
-                    else:
-                        st.error("Email and password are required.")
-            st.markdown("<div class='text-center text-muted small my-2'>or</div>", unsafe_allow_html=True)
-            if st.button("Sign in with Google", key="google_login_btn", use_container_width=True):
-                st.session_state.user_name = "dk"
-                st.session_state.user_email = "google-user@example.com"
-                st.session_state.logged_in = True
-                st.session_state.current_page = "Dashboard"
-                st.rerun()
-        with tab_signup:
-            st.markdown(f"""
-<div class="text-center mb-3">
-    {logo_html}
-    <h4 class="fw-bold mb-1">Create Account</h4>
-    <p class="text-muted small">Register to start analyzing blood smears</p>
-</div>
-""", unsafe_allow_html=True)
-            with st.form("signup_form"):
-                uname = st.text_input("Username", value="dk")
-                email_s = st.text_input("Email Address", value="researcher@malariascope.org")
-                pw_s = st.text_input("Password", type="password", value="demo1234")
-                if st.form_submit_button("Create Account", type="primary", use_container_width=True):
-                    if uname.strip() and email_s.strip() and pw_s:
-                        st.session_state.user_name = uname.strip()
-                        st.session_state.user_email = email_s.strip()
-                        st.session_state.logged_in = True
-                        st.session_state.current_page = "Dashboard"
-                        st.rerun()
-                    else:
-                        st.error("All fields are required.")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 # ─── Main Application Router ──────────────────────────────────────────────────
@@ -2531,19 +2527,22 @@ def main():
     )
 
     init_session_state()
-    inject_full_css()
+    is_logged = st.session_state.get("logged_in", False)
+    auth_view = st.session_state.get("auth_view", "home")
+    inject_full_css(is_logged_in=is_logged, auth_view=auth_view)
 
-    if not st.session_state.get("logged_in", True):
-        page_login()
+    if not is_logged:
+        if auth_view in ("login", "signup"):
+            page_auth(auth_view)
+        else:
+            page_home()
         return
 
     detections = st.session_state["session_detections"]
     render_sidebar()
 
     current_page = st.session_state.get("current_page", "Dashboard")
-    if current_page == "Home":
-        page_home()
-    elif current_page == "Dashboard":
+    if current_page == "Dashboard":
         page_dashboard(detections)
     elif current_page == "New Analysis":
         page_new_analysis()
