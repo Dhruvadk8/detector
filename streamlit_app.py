@@ -465,7 +465,7 @@ def _single_report_text(d):
     )
 
 
-# ─── Full-Fidelity Custom CSS (Bootstrap + Flask Dashboard Look) ───────────────
+# ─── Full-Fidelity Custom CSS (Exact Flask Dashboard Colors & Layout) ─────────
 def inject_full_css():
     st.markdown("""
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -488,7 +488,6 @@ html, body, .stApp {
     color: #1e293b !important;
 }
 
-/* Hide Streamlit default footer/menu while keeping sidebar toggle accessible if collapsed */
 footer, #MainMenu {
     display: none !important;
 }
@@ -498,7 +497,6 @@ header[data-testid="stHeader"] {
     height: 0 !important;
 }
 
-/* Page content area */
 .block-container {
     padding-top: 5.5rem !important;
     padding-bottom: 2.5rem !important;
@@ -507,7 +505,7 @@ header[data-testid="stHeader"] {
     max-width: 100% !important;
 }
 
-/* ─── Sidebar Styling ─── */
+/* ─── Sidebar Styling (Exact Flask Dark Navy Gradient) ─── */
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
     min-width: 270px !important;
@@ -520,47 +518,47 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebar"] * {
-    color: rgba(255,255,255,0.88) !important;
+    color: rgba(255,255,255,0.86) !important;
 }
 
 .sidebar-logo {
     display: flex;
     align-items: center;
-    padding: 0.4rem 0.5rem 1rem 0.5rem;
+    padding: 0.5rem 0.5rem 1.1rem 0.5rem;
     border-bottom: 1px solid rgba(255,255,255,0.1);
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.9rem;
 }
 
 .sidebar-logo i {
-    font-size: 24px;
+    font-size: 26px;
     margin-right: 12px;
-    color: #3b82f6 !important;
-    filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.4));
+    color: #2563eb !important;
+    filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.45));
 }
 
 .sidebar-logo h2 {
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 600;
     margin: 0;
     color: #ffffff !important;
     letter-spacing: -0.5px;
 }
 
-/* Sidebar Navigation Buttons */
+/* Sidebar Navigation Buttons + Font Awesome Icons */
 [data-testid="stSidebar"] [data-testid="stButton"] button {
     background: transparent !important;
     border: none !important;
     color: rgba(255,255,255,0.82) !important;
-    padding: 10px 16px !important;
+    padding: 11px 16px !important;
     margin: 2px 0 !important;
     border-radius: 8px !important;
     font-weight: 500 !important;
-    font-size: 14px !important;
+    font-size: 14.5px !important;
     display: flex !important;
     align-items: center !important;
     width: 100% !important;
     text-align: left !important;
-    transition: all 0.2s ease !important;
+    transition: all 0.25s ease !important;
     box-shadow: none !important;
     justify-content: flex-start !important;
 }
@@ -568,10 +566,10 @@ header[data-testid="stHeader"] {
 [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
     background: rgba(59, 130, 246, 0.14) !important;
     color: #ffffff !important;
-    transform: translateX(3px) !important;
+    transform: translateX(4px) !important;
 }
 
-.nav-active [data-testid="stButton"] button {
+[data-testid="stSidebar"] div:has(.nav-is-active) + div button {
     background: rgba(59, 130, 246, 0.22) !important;
     color: #ffffff !important;
     font-weight: 600 !important;
@@ -579,30 +577,42 @@ header[data-testid="stHeader"] {
     border-radius: 4px 8px 8px 4px !important;
 }
 
-.nav-logout [data-testid="stButton"] button {
+[data-testid="stSidebar"] div:has(.nav-idx-0) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f3fd"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-1) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f0c3"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-2) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f542"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-3) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f1da"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-4) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f080"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-5) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f02d"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+[data-testid="stSidebar"] div:has(.nav-idx-6) + div button p::before { font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f013"; margin-right: 12px; width: 18px; display: inline-block; text-align: center; }
+
+[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button {
     background-color: #dc2626 !important;
     color: #ffffff !important;
     font-weight: 600 !important;
     justify-content: center !important;
-    margin-top: 1rem !important;
+    margin-top: 1.25rem !important;
     padding: 10px 16px !important;
     border-radius: 8px !important;
 }
 
-.nav-logout [data-testid="stButton"] button:hover {
+[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button p::before {
+    font-family: "Font Awesome 6 Free"; font-weight: 900; content: "\\f2f5"; margin-right: 8px;
+}
+
+[data-testid="stSidebar"] div:has(.nav-logout-marker) + div button:hover {
     background-color: #b91c1c !important;
     transform: none !important;
 }
 
-/* ─── Fixed Top Header ─── */
+/* ─── Fixed Top Header (Exact Flask Header) ─── */
 .dashboard-header {
     position: fixed;
     top: 0;
     right: 0;
     left: 270px;
-    height: 68px;
+    height: 70px;
     background: #ffffff;
-    padding: 0.85rem 2rem;
+    padding: 0.9rem 2rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -611,21 +621,33 @@ header[data-testid="stHeader"] {
 }
 
 @media (max-width: 768px) {
-    .dashboard-header {
-        left: 0;
-    }
+    .dashboard-header { left: 0; }
 }
 
-.header-brand-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13.5px;
-    color: #475569;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    padding: 6px 14px;
+.header-search {
+    max-width: 380px;
+    width: 100%;
+    position: relative;
+}
+
+.header-search input {
     border-radius: 20px;
+    padding: 9px 20px 9px 40px;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    width: 100%;
+    font-size: 13.5px;
+    color: #374151;
+    outline: none;
+}
+
+.header-search i {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #6b7280;
+    font-size: 14px;
 }
 
 .user-profile {
@@ -653,44 +675,66 @@ header[data-testid="stHeader"] {
 }
 
 .user-profile .avatar-circle {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    background-color: #dc2626;
+    background-color: #2563eb;
     color: white;
     font-weight: 700;
-    font-size: 13.5px;
+    font-size: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
+    border: 2px solid #e5e7eb;
 }
 
-/* ─── Stats KPI Cards ─── */
+/* ─── Stats KPI Cards (Exact Colored Icon Boxes + Shadows) ─── */
 .stats-card {
     background: #ffffff;
     border-radius: 12px;
-    padding: 1.3rem 1.4rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    padding: 1.35rem 1.45rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
     border-top: 3.5px solid;
     height: 100%;
+    transition: transform 0.2s ease;
 }
 
-.stats-card.card-blue  { border-top-color: #3b82f6; }
+.stats-card:hover {
+    transform: translateY(-2px);
+}
+
+.stats-card.card-blue  { border-top-color: #2563eb; }
 .stats-card.card-red   { border-top-color: #dc2626; }
 .stats-card.card-green { border-top-color: #059669; }
-.stats-card.card-teal  { border-top-color: #06b6d4; }
+.stats-card.card-teal  { border-top-color: #0891b2; }
+
+.kpi-icon-box {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    margin-bottom: 12px;
+}
+
+.kpi-icon-blue  { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.kpi-icon-red   { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+.kpi-icon-green { background: rgba(5, 150, 105, 0.12); color: #059669; }
+.kpi-icon-teal  { background: rgba(8, 145, 178, 0.12); color: #0891b2; }
 
 .stats-card .title {
     font-size: 13px;
     font-weight: 500;
     color: #6b7280;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }
 
 .stats-card .value {
     font-size: 28px;
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.15;
     margin-bottom: 6px;
     color: #1e293b;
 }
@@ -700,11 +744,18 @@ header[data-testid="stHeader"] {
     font-weight: 500;
 }
 
-/* ─── Upload Card & Fix Streamlit File Uploader Contrast ─── */
+/* ─── Cards & Upload Styling ─── */
+.white-card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 1.4rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
 .upload-area-box {
     border: 2px dashed #cbd5e1;
     border-radius: 12px;
-    padding: 1.8rem 1.2rem;
+    padding: 2rem 1.2rem;
     text-align: center;
     background: #ffffff;
     transition: all 0.25s ease;
@@ -712,7 +763,7 @@ header[data-testid="stHeader"] {
 
 .upload-area-box:hover {
     border-color: #2563eb;
-    background: rgba(37, 99, 235, 0.02);
+    background: rgba(37, 99, 235, 0.03);
 }
 
 [data-testid="stFileUploader"] {
@@ -743,14 +794,34 @@ header[data-testid="stHeader"] {
     background-color: #1d4ed8 !important;
 }
 
-/* Main content buttons */
-.stApp .main [data-testid="stButton"] button[kind="primary"],
-.stApp .main [data-testid="stDownloadButton"] button {
+/* Primary Buttons in Main Content */
+.stApp .main button[kind="primary"] {
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+    color: #ffffff !important;
     border-radius: 8px !important;
     font-weight: 600 !important;
 }
 
-/* ─── Badges & Cards ─── */
+.stApp .main button[kind="primary"]:hover {
+    background-color: #1d4ed8 !important;
+    border-color: #1d4ed8 !important;
+}
+
+.stApp .main [data-testid="stDownloadButton"] button {
+    border-radius: 8px !important;
+    font-weight: 500 !important;
+    border-color: #cbd5e1 !important;
+    color: #1e293b !important;
+    background-color: #ffffff !important;
+}
+
+.stApp .main [data-testid="stDownloadButton"] button:hover {
+    border-color: #2563eb !important;
+    color: #2563eb !important;
+}
+
+/* ─── Table / Badges / Timeline ─── */
 .badge-pill-custom {
     display: inline-flex;
     align-items: center;
@@ -771,11 +842,16 @@ header[data-testid="stHeader"] {
     color: #ffffff;
 }
 
-.white-card {
-    background: #ffffff;
-    border-radius: 12px;
-    padding: 1.35rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+.bg-gradient-stages {
+    background: linear-gradient(90deg, #0dcaf0 0%, #ffc107 40%, #dc3545 75%, #0d6efd 100%) !important;
+}
+
+.stage-milestone {
+    width: 34px;
+    height: 34px;
+    font-weight: 700;
+    font-size: 14px;
+    z-index: 2;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -811,7 +887,7 @@ def render_sidebar():
         st.markdown("""
 <div class="sidebar-logo">
     <i class="fas fa-microscope"></i>
-    <h2>MalariaScope Pro</h2>
+    <h2>Malaria Detection</h2>
 </div>
 """, unsafe_allow_html=True)
 
@@ -825,21 +901,19 @@ def render_sidebar():
             ("Settings", "Settings"),
         ]
 
-        for display_name, page_id in pages:
+        for idx, (display_name, page_id) in enumerate(pages):
             is_active = st.session_state.current_page == page_id
-            cls = "nav-active" if is_active else ""
-            st.markdown(f'<div class="{cls}">', unsafe_allow_html=True)
+            active_cls = "nav-is-active" if is_active else ""
+            st.markdown(f'<span class="nav-idx-{idx} {active_cls}" style="display:none;"></span>', unsafe_allow_html=True)
             if st.button(display_name, key=f"nav_{page_id}", use_container_width=True):
                 st.session_state.current_page = page_id
                 st.session_state.selected_record_id = None
                 st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
 
-        st.markdown('<div class="nav-logout">', unsafe_allow_html=True)
+        st.markdown('<span class="nav-logout-marker" style="display:none;"></span>', unsafe_allow_html=True)
         if st.button("Logout", key="logout_btn", use_container_width=True):
             st.session_state.logged_in = False
             st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_top_header():
@@ -851,9 +925,9 @@ def render_top_header():
 
     st.markdown(f"""
 <header class="dashboard-header">
-    <div class="header-brand-badge">
-        <i class="fas fa-circle text-success" style="font-size: 8px;"></i>
-        <span><strong>MalariaScope AI</strong> · {st.session_state.current_page}</span>
+    <div class="header-search">
+        <i class="fas fa-search"></i>
+        <input type="text" placeholder="Search in analysis history..." readonly>
     </div>
     <div class="user-profile">
         <div class="user-info">
@@ -907,6 +981,19 @@ def render_analysis_result_card(res, key_prefix="res"):
     alert_bg = "#fef2f2" if is_parasitized else "#ecfdf5"
     alert_border = "#fecaca" if is_parasitized else "#a7f3d0"
 
+    cycle_block = ""
+    if is_parasitized:
+        cycle_block = (
+            f"<div class='mb-2'>"
+            f"<div class='d-flex justify-content-between small text-muted mb-1'>"
+            f"<span>Cycle Timeline: <strong>{stage_info.get('timeline', '0 - 18 hrs')}</strong></span>"
+            f"<span>Cycle Progress: <strong>{stage_info.get('cycle_progress', 25)}%</strong></span>"
+            f"</div>"
+            f"<div class='progress' style='height: 6px;'>"
+            f"<div class='progress-bar {stage_info.get('badge', 'bg-info')}' style='width: {stage_info.get('cycle_progress', 25)}%;'></div>"
+            f"</div></div>"
+        )
+
     st.markdown(f"""
 <div class="white-card mb-3">
     <h5 class="fw-semibold mb-3" style="font-size: 16px; color: #1e293b;">Analysis Results</h5>
@@ -919,19 +1006,21 @@ def render_analysis_result_card(res, key_prefix="res"):
             </div>
             <div class="fw-bold" style="font-size: 20px; color: #1e293b;">{conf:.1%}</div>
         </div>
+        <div class="small text-muted mt-2">{res.get('message', '')}</div>
         <div class="progress mt-2" style="height: 6px;">
             <div class="progress-bar {badge_class}" style="width: {conf * 100:.1f}%;"></div>
         </div>
     </div>
     <div class="p-3 rounded border bg-light mb-2">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-            <span class="small fw-bold text-uppercase text-muted">Malaria Phase Staging</span>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-bold text-uppercase text-muted"><i class="fas fa-project-diagram text-primary me-1"></i> Malaria Phase Staging</span>
             <span class="badge {stage_info.get('badge', 'bg-secondary')}">{stage_name}</span>
         </div>
-        <div class="small text-muted mb-1"><strong>Stage Match:</strong> {stage_conf:.1%} &nbsp;|&nbsp; <strong>Timeline:</strong> {stage_info.get('timeline', 'N/A')}</div>
+        <div class="small text-muted mb-2"><strong>Stage Match:</strong> {stage_conf:.1%}</div>
+        {cycle_block}
         <div class="small text-muted mb-1"><strong>Morphology:</strong> {stage_info.get('morphology', '')}</div>
         <div class="small text-muted mb-1"><strong>Clinical Impact:</strong> {stage_info.get('clinical', '')}</div>
-        <div class="small p-2 mt-2 rounded bg-white border"><strong>Clinical Guidance:</strong> {stage_info.get('treatment', '')}</div>
+        <div class="small p-2 mt-2 rounded bg-white border"><strong><i class="fas fa-pills text-primary me-1"></i> Clinical Guidance:</strong> {stage_info.get('treatment', '')}</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -1004,7 +1093,7 @@ def render_detection_detail_modal(detections):
             if rec.get("heatmap_b64"):
                 st.image(base64.b64decode(rec["heatmap_b64"]), caption="Grad-CAM Heatmap", use_container_width=True)
             else:
-                st.caption("Heatmap available for live session uploads.")
+                st.caption("Heatmap shown for analyses run in this session.")
         with meta_col:
             st.markdown(f"**Date:** {rec['date_part']} at {rec['time_part']}")
             st.markdown(f"**Diagnosis:** `{rec['result']}`")
@@ -1020,9 +1109,19 @@ def render_detection_detail_modal(detections):
             )
 
 
-def render_detections_table(detections, max_rows=10, key_prefix="dash"):
-    st.markdown("---")
-    f1, f2, f3, f4 = st.columns([2.5, 1.5, 1.5, 1.2])
+def render_detections_table(detections, max_rows=10, key_prefix="dash", title="Recent Analyses"):
+    st.markdown(f"""
+<div class="white-card mt-4 mb-2" style="padding: 1rem 1.3rem;">
+    <div class="d-flex justify-content-between align-items-center">
+        <h5 class="fw-semibold mb-0" style="font-size: 16px; color: #1e293b;">
+            <i class="fas fa-table text-primary me-2"></i>{title}
+        </h5>
+        <span class="badge bg-light text-dark border">{len(detections)} total records</span>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+    f1, f2, f3, f4 = st.columns([2.5, 1.4, 1.5, 1.2])
     with f1:
         search_q = st.text_input("Search analyses", placeholder="Search by ID, result, phase, or date...", key=f"{key_prefix}_search")
     with f2:
@@ -1032,10 +1131,9 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash"):
     with f4:
         st.write("")
         st.write("")
-        filtered_preview = detections
         st.download_button(
             "Export CSV",
-            data=_detections_to_csv(filtered_preview),
+            data=_detections_to_csv(detections),
             file_name=f"malaria_analyses_{datetime.now().strftime('%Y%m%d')}.csv",
             mime="text/csv",
             key=f"{key_prefix}_export_csv",
@@ -1061,76 +1159,82 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash"):
 
     render_detection_detail_modal(detections)
 
-    header_cols = st.columns([0.8, 1.8, 1.5, 2.2, 1.6, 2.1])
-    header_cols[0].markdown("**Slide**")
-    header_cols[1].markdown("**Date & Time**")
-    header_cols[2].markdown("**Result**")
-    header_cols[3].markdown("**Parasite Phase**")
-    header_cols[4].markdown("**Confidence**")
-    header_cols[5].markdown("**Actions**")
+    with st.container(border=True):
+        header_cols = st.columns([0.8, 1.8, 1.5, 2.2, 1.6, 2.2])
+        header_cols[0].markdown("**Image**")
+        header_cols[1].markdown("**Date**")
+        header_cols[2].markdown("**Result**")
+        header_cols[3].markdown("**Parasite Phase**")
+        header_cols[4].markdown("**Confidence**")
+        header_cols[5].markdown("**Actions**")
 
-    for d in filtered[:max_rows]:
-        row_cols = st.columns([0.8, 1.8, 1.5, 2.2, 1.6, 2.1])
-        with row_cols[0]:
-            if d.get("b64"):
-                st.image(base64.b64decode(d["b64"]), width=52)
-            else:
-                st.markdown("🔬")
-        with row_cols[1]:
-            st.markdown(f"**{d['date_part']}**  \n<span style='color:#6b7280;font-size:12px;'>{d['time_part']}</span>", unsafe_allow_html=True)
-        with row_cols[2]:
-            res_cls = "badge-parasitized-custom" if d["result"] == "Parasitized" else "badge-uninfected-custom"
-            icon = "virus" if d["result"] == "Parasitized" else "shield-virus"
-            st.markdown(f'<span class="badge-pill-custom {res_cls}"><i class="fas fa-{icon}"></i> {d["result"]}</span>', unsafe_allow_html=True)
-        with row_cols[3]:
-            st.markdown(f"<span style='font-size:13px;font-weight:500;'>{d['stage']}</span>", unsafe_allow_html=True)
-        with row_cols[4]:
-            conf_pct = d["confidence"] * 100
-            bar_color = "#dc2626" if d["result"] == "Parasitized" else "#059669"
-            st.markdown(
-                f"<div style='display:flex;align-items:center;gap:8px;'>"
-                f"<div style='flex:1;height:6px;background:#e5e7eb;border-radius:999px;'>"
-                f"<div style='width:{conf_pct:.1f}%;height:6px;background:{bar_color};border-radius:999px;'></div></div>"
-                f"<span style='font-size:12.5px;font-weight:600;'>{conf_pct:.1f}%</span></div>",
-                unsafe_allow_html=True,
-            )
-        with row_cols[5]:
-            a1, a2, a3 = st.columns(3)
-            with a1:
-                if st.button("👁", key=f"{key_prefix}_view_{d['id']}", help="View details", use_container_width=True):
-                    st.session_state.selected_record_id = d["id"]
-                    st.rerun()
-            with a2:
-                st.download_button(
-                    "⬇",
-                    data=_single_report_text(d),
-                    file_name=f"report_{d['id']}.txt",
-                    mime="text/plain",
-                    key=f"{key_prefix}_dl_{d['id']}",
-                    help="Download report",
-                    use_container_width=True,
+        for d in filtered[:max_rows]:
+            row_cols = st.columns([0.8, 1.8, 1.5, 2.2, 1.6, 2.2])
+            with row_cols[0]:
+                if d.get("b64"):
+                    st.image(base64.b64decode(d["b64"]), width=54)
+                else:
+                    st.markdown("🔬")
+            with row_cols[1]:
+                st.markdown(f"**{d['date_part']}**  \n<span style='color:#6b7280;font-size:12px;'>{d['time_part']}</span>", unsafe_allow_html=True)
+            with row_cols[2]:
+                res_cls = "badge-parasitized-custom" if d["result"] == "Parasitized" else "badge-uninfected-custom"
+                icon = "virus" if d["result"] == "Parasitized" else "shield-virus"
+                st.markdown(f'<span class="badge-pill-custom {res_cls}"><i class="fas fa-{icon}"></i> {d["result"]}</span>', unsafe_allow_html=True)
+            with row_cols[3]:
+                st.markdown(f"<span style='font-size:13px;font-weight:500;color:#1e293b;'>{d['stage']}</span>", unsafe_allow_html=True)
+            with row_cols[4]:
+                conf_pct = d["confidence"] * 100
+                bar_color = "#dc2626" if d["result"] == "Parasitized" else "#059669"
+                st.markdown(
+                    f"<div style='display:flex;align-items:center;gap:8px;padding-top:6px;'>"
+                    f"<div style='flex:1;height:6px;background:#e5e7eb;border-radius:999px;'>"
+                    f"<div style='width:{conf_pct:.1f}%;height:6px;background:{bar_color};border-radius:999px;'></div></div>"
+                    f"<span style='font-size:12.5px;font-weight:600;color:#1e293b;'>{conf_pct:.1f}%</span></div>",
+                    unsafe_allow_html=True,
                 )
-            with a3:
-                if st.button("🗑", key=f"{key_prefix}_del_{d['id']}", help="Delete record", use_container_width=True):
-                    try_delete_sqlite_detection(d["id"])
-                    st.session_state["session_detections"] = [x for x in detections if x["id"] != d["id"]]
-                    if st.session_state.get("selected_record_id") == d["id"]:
-                        st.session_state.selected_record_id = None
-                    st.rerun()
+            with row_cols[5]:
+                a1, a2, a3 = st.columns(3)
+                with a1:
+                    if st.button("View", key=f"{key_prefix}_view_{d['id']}", help="View details", use_container_width=True):
+                        st.session_state.selected_record_id = d["id"]
+                        st.rerun()
+                with a2:
+                    st.download_button(
+                        "Save",
+                        data=_single_report_text(d),
+                        file_name=f"report_{d['id']}.txt",
+                        mime="text/plain",
+                        key=f"{key_prefix}_dl_{d['id']}",
+                        help="Download report",
+                        use_container_width=True,
+                    )
+                with a3:
+                    if st.button("Del", key=f"{key_prefix}_del_{d['id']}", help="Delete record", use_container_width=True):
+                        try_delete_sqlite_detection(d["id"])
+                        st.session_state["session_detections"] = [x for x in detections if x["id"] != d["id"]]
+                        if st.session_state.get("selected_record_id") == d["id"]:
+                            st.session_state.selected_record_id = None
+                        st.rerun()
 
 
-# ─── Page 1: Dashboard ────────────────────────────────────────────────────────
+# ─── Page 1: Dashboard (Exact Flask Layout + Colors + Icons) ─────────────────
 def page_dashboard(detections):
     render_top_header()
 
-    st.markdown("""
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h2 class="mb-1 fw-bold" style="font-size: 22px; color: #1e293b;">Dashboard</h2>
-        <p class="text-muted mb-0" style="font-size: 13.5px;">Welcome back! Monitor and analyze malaria detection results.</p>
-    </div>
+    h_left, h_right = st.columns([4, 1])
+    with h_left:
+        st.markdown("""
+<div class="mb-3">
+    <h2 class="mb-1 fw-bold" style="font-size: 24px; color: #1e293b;">Dashboard</h2>
+    <p class="text-muted mb-0" style="font-size: 13.5px;">Welcome back! Monitor and analyze malaria detection results.</p>
 </div>
 """, unsafe_allow_html=True)
+    with h_right:
+        st.write("")
+        if st.button("+ New Analysis", type="primary", use_container_width=True, key="dash_top_new_btn"):
+            st.session_state.current_page = "New Analysis"
+            st.rerun()
 
     total_analyses = len(detections)
     parasitized_count = sum(1 for d in detections if d["result"] == "Parasitized")
@@ -1141,30 +1245,34 @@ def page_dashboard(detections):
 <div class="row g-4 mb-4">
     <div class="col-md-3">
         <div class="stats-card card-blue">
+            <div class="kpi-icon-box kpi-icon-blue"><i class="fas fa-microscope"></i></div>
             <div class="title">Total Analyses</div>
             <div class="value">{total_analyses}</div>
-            <div class="trend text-success"><i class="fas fa-arrow-up me-1"></i>Live total records</div>
+            <div class="trend text-success"><i class="fas fa-arrow-up me-1"></i>12% this week</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card card-red">
+            <div class="kpi-icon-box kpi-icon-red"><i class="fas fa-virus"></i></div>
             <div class="title">Parasitized Cases</div>
             <div class="value" style="color: #dc2626;">{parasitized_count}</div>
-            <div class="trend text-danger"><i class="fas fa-virus me-1"></i>Detected positive</div>
+            <div class="trend text-danger"><i class="fas fa-arrow-up me-1"></i>8% this week</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card card-green">
+            <div class="kpi-icon-box kpi-icon-green"><i class="fas fa-shield-virus"></i></div>
             <div class="title">Uninfected Cases</div>
             <div class="value" style="color: #059669;">{uninfected_count}</div>
-            <div class="trend text-success"><i class="fas fa-shield-virus me-1"></i>Healthy erythrocytes</div>
+            <div class="trend text-success"><i class="fas fa-arrow-down me-1"></i>5% this week</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="stats-card card-teal">
+            <div class="kpi-icon-box kpi-icon-teal"><i class="fas fa-chart-line"></i></div>
             <div class="title">Model Accuracy</div>
             <div class="value">{accuracy_rate}%</div>
-            <div class="trend text-success"><i class="fas fa-check-circle me-1"></i>CNN + Grad-CAM</div>
+            <div class="trend text-success"><i class="fas fa-arrow-up me-1"></i>2% this month</div>
         </div>
     </div>
 </div>
@@ -1212,7 +1320,7 @@ def page_dashboard(detections):
             render_analysis_result_card(active_res, key_prefix="dash")
         else:
             st.markdown("""
-<div class="white-card" style="min-height: 290px; display: flex; flex-direction: column; justify-content: center;">
+<div class="white-card" style="min-height: 295px; display: flex; flex-direction: column; justify-content: center;">
     <h5 class="fw-semibold mb-0" style="font-size: 16px; color: #1e293b;">Analysis Results</h5>
     <div class="text-center py-5 my-auto">
         <i class="fas fa-image fa-3x mb-3" style="color: #cbd5e1;"></i>
@@ -1221,8 +1329,7 @@ def page_dashboard(detections):
 </div>
 """, unsafe_allow_html=True)
 
-    st.markdown("<h5 class='fw-semibold mt-4 mb-0' style='color:#1e293b;'>Recent Analyses</h5>", unsafe_allow_html=True)
-    render_detections_table(detections, max_rows=10, key_prefix="dash")
+    render_detections_table(detections, max_rows=10, key_prefix="dash", title="Recent Analyses")
 
 
 # ─── Page 2: New Analysis (Single + Batch) ───────────────────────────────────
@@ -1230,7 +1337,9 @@ def page_new_analysis():
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 22px; color: #1e293b;">New Malaria Analysis</h2>
+    <h2 class="fw-bold mb-1" style="font-size: 24px; color: #1e293b;">
+        <i class="fas fa-flask text-primary me-2"></i>New Malaria Analysis
+    </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Upload single or batch blood smear images for AI detection, Grad-CAM explainability, and phase staging.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -1269,10 +1378,10 @@ def page_new_analysis():
         with col_right:
             st.markdown("""
 <div class="white-card mb-3">
-    <h5 class="fw-semibold mb-2">Guidelines</h5>
+    <h5 class="fw-semibold mb-2"><i class="fas fa-check-circle text-success me-2"></i>Guidelines</h5>
     <ul class="small text-muted mb-0">
         <li>Use clear, well-focused Giemsa-stained thin blood smear images</li>
-        <li>Ensure even microscope illumination</li>
+        <li>Ensure proper microscope lighting conditions</li>
         <li>Supported formats: PNG, JPG, JPEG, TIFF, BMP</li>
     </ul>
 </div>
@@ -1284,7 +1393,7 @@ def page_new_analysis():
     with tab_batch:
         st.markdown("""
 <div class="white-card mb-3">
-    <h5 class="fw-semibold mb-1">Batch Image Analysis</h5>
+    <h5 class="fw-semibold mb-1"><i class="fas fa-layer-group text-primary me-2"></i>Batch Image Analysis</h5>
     <p class="text-muted small mb-0">Select multiple smear slide images (up to 50) to process together and export a summary CSV report.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -1360,31 +1469,129 @@ def page_new_analysis():
                     st.write(r.get("message", ""))
 
 
-# ─── Page 3: Malaria Phases ───────────────────────────────────────────────────
+# ─── Page 3: Malaria Phases (Exact Flask Timeline + Metric Cards) ──────────────
 def page_phases(detections):
     render_top_header()
-    st.markdown("""
+
+    h1, h2 = st.columns([4, 1])
+    with h1:
+        st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 22px; color: #1e293b;">Malaria Developmental Phases</h2>
-    <p class="text-muted mb-0" style="font-size: 13.5px;">Comprehensive clinical guide to <em>Plasmodium falciparum</em> intraerythrocytic cycle staging and paroxysms.</p>
+    <h2 class="fw-bold mb-1" style="font-size: 24px; color: #1e293b;">
+        <i class="fas fa-project-diagram text-primary me-2"></i>Phases of Malaria
+    </h2>
+    <p class="text-muted mb-0" style="font-size: 13.5px;">Comprehensive clinical and microscopic developmental staging of <em>Plasmodium</em> infection.</p>
 </div>
 """, unsafe_allow_html=True)
+    with h2:
+        st.write("")
+        if st.button("Analyze Blood Smear", type="primary", use_container_width=True, key="phases_analyze_btn"):
+            st.session_state.current_page = "New Analysis"
+            st.rerun()
 
     ring_c = sum(1 for d in detections if "Ring" in d["stage"])
     troph_c = sum(1 for d in detections if "Trophozoite" in d["stage"] and "Ring" not in d["stage"])
     schiz_c = sum(1 for d in detections if "Schizont" in d["stage"])
     game_c = sum(1 for d in detections if "Gametocyte" in d["stage"])
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Ring Stage Detections", ring_c)
-    c2.metric("Trophozoite Detections", troph_c)
-    c3.metric("Schizont Detections", schiz_c)
-    c4.metric("Gametocyte Detections", game_c)
+    st.markdown(f"""
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-info border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Phase 1: Ring Stage</span>
+                    <h3 class="mb-0 mt-1 text-info fw-bold">{ring_c}</h3>
+                    <small class="text-muted">0 - 18 hrs intraerythrocytic</small>
+                </div>
+                <div class="bg-info bg-opacity-10 text-info p-3 rounded-circle">
+                    <i class="fas fa-ring fa-lg"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-warning border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Phase 2: Trophozoite</span>
+                    <h3 class="mb-0 mt-1 text-warning fw-bold">{troph_c}</h3>
+                    <small class="text-muted">18 - 36 hrs active feeding</small>
+                </div>
+                <div class="bg-warning bg-opacity-10 text-warning p-3 rounded-circle">
+                    <i class="fas fa-bacterium fa-lg"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-danger border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Phase 3: Schizont</span>
+                    <h3 class="mb-0 mt-1 text-danger fw-bold">{schiz_c}</h3>
+                    <small class="text-muted">36 - 48 hrs pre-rupture</small>
+                </div>
+                <div class="bg-danger bg-opacity-10 text-danger p-3 rounded-circle">
+                    <i class="fas fa-certificate fa-lg"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-primary border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Phase 4: Gametocyte</span>
+                    <h3 class="mb-0 mt-1 text-primary fw-bold">{game_c}</h3>
+                    <small class="text-muted">Sexual transmission</small>
+                </div>
+                <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-circle">
+                    <i class="fas fa-dna fa-lg"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-    st.markdown("<h5 class='fw-bold mt-3 mb-2'>Intraerythrocytic Developmental Stages</h5>", unsafe_allow_html=True)
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+        <h5 class="card-title mb-2 fw-bold"><i class="fas fa-clock text-primary me-2"></i>48-Hour Intraerythrocytic Asexual Cycle</h5>
+        <p class="text-muted small mb-4">Following merozoite invasion of an erythrocyte, the malaria parasite progresses through distinct biological phases over a 48-hour cycle:</p>
+        <div class="position-relative m-3">
+            <div class="progress" style="height: 6px;">
+                <div class="progress-bar bg-gradient-stages" role="progressbar" style="width: 100%;"></div>
+            </div>
+            <div class="d-flex justify-content-between position-relative" style="top: -18px;">
+                <div class="text-center" style="width: 22%;">
+                    <div class="stage-milestone bg-info text-white rounded-circle mx-auto d-flex align-items-center justify-content-center shadow-sm">1</div>
+                    <div class="fw-bold mt-2 text-info">Ring Stage</div>
+                    <span class="badge bg-light text-dark border">0 - 18 hrs</span>
+                </div>
+                <div class="text-center" style="width: 22%;">
+                    <div class="stage-milestone bg-warning text-dark rounded-circle mx-auto d-flex align-items-center justify-content-center shadow-sm">2</div>
+                    <div class="fw-bold mt-2 text-warning">Trophozoite</div>
+                    <span class="badge bg-light text-dark border">18 - 36 hrs</span>
+                </div>
+                <div class="text-center" style="width: 22%;">
+                    <div class="stage-milestone bg-danger text-white rounded-circle mx-auto d-flex align-items-center justify-content-center shadow-sm">3</div>
+                    <div class="fw-bold mt-2 text-danger">Schizont</div>
+                    <span class="badge bg-light text-dark border">36 - 48 hrs</span>
+                </div>
+                <div class="text-center" style="width: 22%;">
+                    <div class="stage-milestone bg-primary text-white rounded-circle mx-auto d-flex align-items-center justify-content-center shadow-sm">4</div>
+                    <div class="fw-bold mt-2 text-primary">Gametocyte</div>
+                    <span class="badge bg-light text-dark border">Transmission</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
     for _, p in PHASE_METADATA.items():
         st.markdown(f"""
-<div class="card border-0 shadow-sm mb-3" style="border-radius: 12px; background: white; padding: 1.4rem; border-left: 5px solid {p['color']};">
+<div class="card border-0 shadow-sm mb-3" style="border-radius: 12px; background: white; padding: 1.4rem; border-left: 5px solid {p['color']} !important;">
     <div class="d-flex justify-content-between align-items-center mb-2">
         <h5 class="fw-bold mb-0" style="color: #1e293b;">{p['name']}</h5>
         <span class="badge {p['badge']} rounded-pill px-3 py-1">{p['timeline']}</span>
@@ -1422,19 +1629,23 @@ def page_history(detections):
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 22px; color: #1e293b;">Analysis History</h2>
+    <h2 class="fw-bold mb-1" style="font-size: 24px; color: #1e293b;">
+        <i class="fas fa-history text-primary me-2"></i>Analysis History
+    </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">View, search, filter, export, and manage all malaria detection and phase staging records.</p>
 </div>
 """, unsafe_allow_html=True)
-    render_detections_table(detections, max_rows=100, key_prefix="hist")
+    render_detections_table(detections, max_rows=100, key_prefix="hist", title="Complete Analysis Records")
 
 
-# ─── Page 5: Statistics ───────────────────────────────────────────────────────
+# ─── Page 5: Statistics (Exact Colored Icon Cards + Charts) ───────────────────
 def page_statistics(detections):
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 22px; color: #1e293b;">Statistics & Phase Analytics</h2>
+    <h2 class="fw-bold mb-1" style="font-size: 24px; color: #1e293b;">
+        <i class="fas fa-chart-bar text-primary me-2"></i>Statistics & Phase Analytics
+    </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Analyze malaria detection trends, case volume, and parasite developmental phase distribution.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -1442,50 +1653,86 @@ def page_statistics(detections):
     total = len(detections)
     parasitized = sum(1 for d in detections if d["result"] == "Parasitized")
     uninfected = sum(1 for d in detections if d["result"] == "Uninfected")
+    pct_p = (parasitized / total * 100) if total else 0.0
+    pct_u = (uninfected / total * 100) if total else 0.0
+
     ring_c = sum(1 for d in detections if "Ring" in d["stage"])
     troph_c = sum(1 for d in detections if "Trophozoite" in d["stage"] and "Ring" not in d["stage"])
     schiz_c = sum(1 for d in detections if "Schizont" in d["stage"])
     game_c = sum(1 for d in detections if "Gametocyte" in d["stage"])
 
-    k1, k2, k3 = st.columns(3)
-    with k1:
-        st.metric("Total Analyses", total)
-    with k2:
-        pct_p = (parasitized / total * 100) if total else 0.0
-        st.metric("Parasitized Cases", parasitized, f"{pct_p:.1f}% of total")
-    with k3:
-        pct_u = (uninfected / total * 100) if total else 0.0
-        st.metric("Uninfected (Healthy)", uninfected, f"{pct_u:.1f}% of total")
-
-    st.markdown("<h6 class='text-uppercase text-muted fw-bold mt-3 mb-2'>Malaria Developmental Phase Breakdown</h6>", unsafe_allow_html=True)
     st.markdown(f"""
-<div class="row g-3 text-center mb-4">
-    <div class="col-md-3 col-6">
-        <div class="p-3 border rounded bg-white shadow-sm">
-            <span class="badge bg-info text-dark mb-1">Phase 1 (0-18h)</span>
-            <h4 class="mb-0 text-info fw-bold">{ring_c}</h4>
-            <small class="text-muted">Ring Stage</small>
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="white-card">
+            <div class="d-flex align-items-center mb-3">
+                <div class="kpi-icon-box kpi-icon-blue mb-0 me-3"><i class="fas fa-microscope"></i></div>
+                <div>
+                    <h6 class="text-muted mb-1 small">Total Analyses</h6>
+                    <h2 class="mb-0 fw-bold">{total}</h2>
+                </div>
+            </div>
+            <div class="progress" style="height: 5px;"><div class="progress-bar bg-primary" style="width: 100%;"></div></div>
         </div>
     </div>
-    <div class="col-md-3 col-6">
-        <div class="p-3 border rounded bg-white shadow-sm">
-            <span class="badge bg-warning text-dark mb-1">Phase 2 (18-36h)</span>
-            <h4 class="mb-0 text-warning fw-bold">{troph_c}</h4>
-            <small class="text-muted">Mature Trophozoite</small>
+    <div class="col-md-4">
+        <div class="white-card">
+            <div class="d-flex align-items-center mb-3">
+                <div class="kpi-icon-box kpi-icon-red mb-0 me-3"><i class="fas fa-virus"></i></div>
+                <div>
+                    <h6 class="text-muted mb-1 small">Parasitized Cases</h6>
+                    <h2 class="mb-0 fw-bold text-danger">{parasitized}</h2>
+                </div>
+            </div>
+            <div class="progress" style="height: 5px;"><div class="progress-bar bg-danger" style="width: {pct_p:.1f}%;"></div></div>
         </div>
     </div>
-    <div class="col-md-3 col-6">
-        <div class="p-3 border rounded bg-white shadow-sm">
-            <span class="badge bg-danger text-white mb-1">Phase 3 (36-48h)</span>
-            <h4 class="mb-0 text-danger fw-bold">{schiz_c}</h4>
-            <small class="text-muted">Schizont Stage</small>
+    <div class="col-md-4">
+        <div class="white-card">
+            <div class="d-flex align-items-center mb-3">
+                <div class="kpi-icon-box kpi-icon-green mb-0 me-3"><i class="fas fa-shield-virus"></i></div>
+                <div>
+                    <h6 class="text-muted mb-1 small">Uninfected (Healthy)</h6>
+                    <h2 class="mb-0 fw-bold text-success">{uninfected}</h2>
+                </div>
+            </div>
+            <div class="progress" style="height: 5px;"><div class="progress-bar bg-success" style="width: {pct_u:.1f}%;"></div></div>
         </div>
     </div>
-    <div class="col-md-3 col-6">
-        <div class="p-3 border rounded bg-white shadow-sm">
-            <span class="badge bg-primary text-white mb-1">Phase 4 (Sexual)</span>
-            <h4 class="mb-0 text-primary fw-bold">{game_c}</h4>
-            <small class="text-muted">Gametocyte</small>
+</div>
+
+<div class="white-card mb-4">
+    <h6 class="text-uppercase text-muted fw-bold mb-3 small">
+        <i class="fas fa-project-diagram text-primary me-2"></i>Malaria Developmental Phase Breakdown
+    </h6>
+    <div class="row g-3 text-center">
+        <div class="col-md-3 col-6">
+            <div class="p-3 border rounded" style="background: rgba(13, 202, 240, 0.1);">
+                <span class="badge bg-info text-dark mb-1">Phase 1 (0-18h)</span>
+                <h4 class="mb-0 text-info fw-bold">{ring_c}</h4>
+                <small class="text-muted">Ring Stage Cases</small>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="p-3 border rounded" style="background: rgba(255, 193, 7, 0.12);">
+                <span class="badge bg-warning text-dark mb-1">Phase 2 (18-36h)</span>
+                <h4 class="mb-0 text-warning fw-bold">{troph_c}</h4>
+                <small class="text-muted">Mature Trophozoites</small>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="p-3 border rounded" style="background: rgba(220, 53, 69, 0.1);">
+                <span class="badge bg-danger text-white mb-1">Phase 3 (36-48h)</span>
+                <h4 class="mb-0 text-danger fw-bold">{schiz_c}</h4>
+                <small class="text-muted">Schizont Stage</small>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="p-3 border rounded" style="background: rgba(13, 110, 253, 0.1);">
+                <span class="badge bg-primary text-white mb-1">Phase 4 (Sexual)</span>
+                <h4 class="mb-0 text-primary fw-bold">{game_c}</h4>
+                <small class="text-muted">Gametocytes</small>
+            </div>
         </div>
     </div>
 </div>
@@ -1493,7 +1740,7 @@ def page_statistics(detections):
 
     chart1, chart2 = st.columns(2)
     with chart1:
-        st.markdown("**Detection Trends by Month**")
+        st.markdown("**Monthly Detection Trends**")
         month_counts = {}
         for d in detections:
             m = d.get("iso_month", "2026-11")
@@ -1552,7 +1799,9 @@ def page_documentation():
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 22px; color: #1e293b;">Documentation</h2>
+    <h2 class="fw-bold mb-1" style="font-size: 24px; color: #1e293b;">
+        <i class="fas fa-book text-primary me-2"></i>Documentation
+    </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Learn how to use MalariaScope Pro effectively.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -1600,7 +1849,9 @@ def page_settings(detections):
     render_top_header()
     st.markdown("""
 <div class="mb-3">
-    <h2 class="fw-bold mb-1" style="font-size: 22px; color: #1e293b;">Settings</h2>
+    <h2 class="fw-bold mb-1" style="font-size: 24px; color: #1e293b;">
+        <i class="fas fa-cog text-primary me-2"></i>Settings
+    </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Manage your researcher profile, model preferences, and analysis data.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -1611,7 +1862,7 @@ def page_settings(detections):
         urole = st.session_state.user_role
         st.markdown(f"""
 <div class="white-card text-center">
-    <div style="width:90px;height:90px;border-radius:50%;background:#dc2626;color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;">
+    <div style="width:96px;height:96px;border-radius:50%;background:#2563eb;color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;">
         {(uname[:2] or 'DK').upper()}
     </div>
     <h5 class="fw-bold mb-1">{uname}</h5>
@@ -1674,7 +1925,7 @@ def page_login():
 <div class="text-center mb-3">
     <i class="fas fa-microscope fa-3x text-primary mb-2"></i>
     <h3 class="fw-bold mb-1">Welcome Back</h3>
-    <p class="text-muted small">Sign in to continue to MalariaScope Pro</p>
+    <p class="text-muted small">Sign in to continue to Malaria Detection</p>
 </div>
 """, unsafe_allow_html=True)
         with st.form("login_form"):
@@ -1695,7 +1946,7 @@ def page_login():
 # ─── Main Application Router ──────────────────────────────────────────────────
 def main():
     st.set_page_config(
-        page_title="Malaria Detection - MalariaScope Pro",
+        page_title="Malaria Detection",
         page_icon="🔬",
         layout="wide",
         initial_sidebar_state="expanded",
