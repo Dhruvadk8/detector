@@ -1,0 +1,40 @@
+# Git & environments
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+.env
+.DS_Store
+Thumbs.db
+
+# IDE & metadata
+.vscode/
+.streamlit/
+.python-version
+pyproject.toml
+uv.lock
+README.md
+Procfile
+
+# Non-Flask / unused components
+frontend/
+streamlit_app.py
+backend/main.py
+backend/ai/
+backend/database/
+backend/services/
+backend/data/
+backend/models/schemas.py
+
+# Runtime-generated local state
+backend/instance/
+backend/logs/
+backend/dataset/
+backend/processed_dataset/
+backend/static/uploads/*
+!backend/static/uploads/.gitkeep
+

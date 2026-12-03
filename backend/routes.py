@@ -7,6 +7,11 @@ from backend.models import db, Detection
 
 main = Blueprint('main', __name__)
 
+@main.route('/health')
+def health():
+    """Health check endpoint for container and cloud platforms."""
+    return {'status': 'ok'}, 200
+
 @main.route('/')
 def home():
     """Render the home page."""

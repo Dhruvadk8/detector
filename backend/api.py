@@ -22,10 +22,37 @@ api = Blueprint('api', __name__, url_prefix='/api')
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', 'malaria_model.h5')
 model = None
+_grad_model = None
+
+
+def _get_grad_model(keras_model, layer_name=None):
+    """Build or return cached Grad-CAM sub-model to avoid per-request graph allocations."""
+    global _grad_model
+    if keras_model is model and layer_name is None and _grad_model is not None:
+        return _grad_model
+
+    target_layer = layer_name
+    if target_layer is None:
+        for layer in reversed(keras_model.layers):
+            if 'conv' in layer.name.lower() or 'conv2d' in layer.name.lower():
+                target_layer = layer.name
+                break
+    if not target_layer:
+        target_layer = keras_model.layers[-2].name
+
+    sub_model = tf.keras.models.Model(
+        [keras_model.inputs],
+        [keras_model.get_layer(target_layer).output, keras_model.output]
+    )
+    if keras_model is model and layer_name is None:
+        _grad_model = sub_model
+    return sub_model
+
 
 try:
     if os.path.exists(MODEL_PATH):
         model = load_model(MODEL_PATH, compile=False)
+        _get_grad_model(model)
         logger.info(f"Successfully loaded malaria model from {MODEL_PATH}")
     else:
         logger.warning(f"Model file not found at {MODEL_PATH}")
@@ -145,26 +172,15 @@ def is_blurry(img_path, threshold=50.0):
 def generate_gradcam(model, img_array, class_index=0, layer_name=None):
     """Generate Grad-CAM heatmap to visualize model attention."""
     try:
-        if layer_name is None:
-            for layer in reversed(model.layers):
-                if 'conv' in layer.name.lower() or 'conv2d' in layer.name.lower():
-                    layer_name = layer.name
-                    break
-        if not layer_name:
-            layer_name = model.layers[-2].name
-            
-        grad_model = tf.keras.models.Model(
-            [model.inputs],
-            [model.get_layer(layer_name).output, model.output]
-        )
-        
+        grad_model = _get_grad_model(model, layer_name=layer_name)
+
         with tf.GradientTape() as tape:
-            conv_outputs, predictions = grad_model(img_array)
+            conv_outputs, predictions = grad_model(img_array, training=False)
             loss = predictions[:, class_index]
-            
+
         grads = tape.gradient(loss, conv_outputs)
         pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
-        
+
         conv_outputs = conv_outputs[0]
         heatmap = conv_outputs @ pooled_grads[..., tf.newaxis]
         heatmap = tf.squeeze(heatmap)
@@ -174,6 +190,19 @@ def generate_gradcam(model, img_array, class_index=0, layer_name=None):
     except Exception as e:
         logger.error(f"Grad-CAM error: {e}")
         return None
+
+
+def _predict_single(img_array):
+    """Run direct forward-pass inference without tf.data dataset overhead."""
+    raw_pred = model(img_array, training=False).numpy()
+    if raw_pred.shape[-1] == 1:
+        val = float(raw_pred[0][0])
+        if val < 0.5:
+            return 'Parasitized', (1.0 - val)
+        return 'Uninfected', val
+    idx = int(np.argmax(raw_pred[0]))
+    confidence = float(np.max(raw_pred[0]))
+    return ('Parasitized' if idx == 0 else 'Uninfected'), confidence
 
 
 def create_heatmap_overlay(original_img_path, heatmap):
@@ -416,7 +445,7 @@ def analyze():
         os.makedirs(upload_folder, exist_ok=True)
         
         clean_filename = os.path.basename(file.filename)
-        timestamp_str = datetime.now().strftime('%Y%m%d_%H%M%S')
+        timestamp_str = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
         temp_filename = f"analysis_{timestamp_str}_{clean_filename}"
         img_path = os.path.join(upload_folder, temp_filename)
         file.save(img_path)
@@ -438,19 +467,7 @@ def analyze():
             return jsonify({'error': 'Failed to process image'}), 400
             
         if model is not None:
-            raw_pred = model.predict(img_array, verbose=0)
-            if raw_pred.shape[-1] == 1:
-                val = float(raw_pred[0][0])
-                if val < 0.5:
-                    res_str = 'Parasitized'
-                    confidence = (1.0 - val)
-                else:
-                    res_str = 'Uninfected'
-                    confidence = val
-            else:
-                idx = int(np.argmax(raw_pred[0]))
-                confidence = float(np.max(raw_pred[0]))
-                res_str = 'Parasitized' if idx == 0 else 'Uninfected'
+            res_str, confidence = _predict_single(img_array)
         else:
             res_str = 'Parasitized'
             confidence = 0.965
@@ -587,15 +604,7 @@ def batch_analyze():
                 continue
 
             if model is not None:
-                raw_pred = model.predict(img_array, verbose=0)
-                if raw_pred.shape[-1] == 1:
-                    val = float(raw_pred[0][0])
-                    res_str = 'Parasitized' if val < 0.5 else 'Uninfected'
-                    confidence = (1.0 - val) if val < 0.5 else val
-                else:
-                    idx = int(np.argmax(raw_pred[0]))
-                    confidence = float(np.max(raw_pred[0]))
-                    res_str = 'Parasitized' if idx == 0 else 'Uninfected'
+                res_str, confidence = _predict_single(img_array)
             else:
                 res_str = 'Parasitized' if len(results) % 2 == 0 else 'Uninfected'
                 confidence = 0.95
@@ -678,7 +687,7 @@ def batch_analyze():
 def delete_detection(detection_id):
     """Delete a detection record."""
     try:
-        detection = Detection.query.get(detection_id)
+        detection = db.session.get(Detection, detection_id)
         if not detection:
             return jsonify({'error': 'Detection not found'}), 404
             

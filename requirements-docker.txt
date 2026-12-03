@@ -1,0 +1,15 @@
+protobuf>=3.20.3,<5.0.0dev
+numpy==1.26.4
+opencv-python-headless==4.9.0.80
+Pillow==10.2.0
+tensorflow-cpu==2.15.0
+Flask==3.0.2
+Flask-Cors==4.0.0
+Flask-JWT-Extended==4.7.1
+Flask-Migrate==4.0.5
+Flask-SQLAlchemy==3.1.1
+Flask-WTF==1.2.1
+email-validator==2.1.0.post1
+Werkzeug==3.0.1
+gunicorn>=21.2.0
+
