@@ -50,7 +50,7 @@ def create_app():
         static_folder="static"
     )
 
-    # Application configuration
+    # Security configuration
     app.config["SECRET_KEY"] = os.environ.get(
         "SECRET_KEY", "change-this-secret-key"
     )
@@ -105,7 +105,7 @@ def create_app():
     return app
 
 
-# Vercel requires an application object at module level
+# Vercel application entrypoint
 app = create_app()
 
 
