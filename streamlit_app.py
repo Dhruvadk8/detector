@@ -5,6 +5,7 @@ import json
 import base64
 import logging
 import sqlite3
+from urllib.parse import quote
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -24,8 +25,9 @@ MODEL_PATH = os.path.join(BASE_DIR, "backend", "models", "malaria_model.h5")
 DB_PATH = os.path.join(BASE_DIR, "backend", "instance", "malaria.db")
 SEED_PATH = os.path.join(BASE_DIR, "backend", "data", "seed_detections.json")
 STATIC_IMG_DIR = os.path.join(BASE_DIR, "backend", "static", "images")
+STATIC_CSS_DIR = os.path.join(BASE_DIR, "backend", "static", "css")
 
-# ─── Phase & Clinical Stage Metadata ──────────────────────────────────────────
+# ─── Phase Metadata (Exact match with backend/api.py) ─────────────────────────
 PHASE_METADATA = {
     "ring": {
         "name": "Ring Stage (Early Trophozoite)",
@@ -107,14 +109,13 @@ PHASE_METADATA = {
 
 # ─── Static Asset & Data Helpers ──────────────────────────────────────────────
 @st.cache_data
-def load_static_image_b64(filename):
-    path = os.path.join(STATIC_IMG_DIR, filename)
+def load_static_b64(folder, filename):
+    path = os.path.join(folder, filename)
     if not os.path.exists(path):
         return ""
     try:
         with open(path, "rb") as f:
-            raw = f.read()
-        return base64.b64encode(raw).decode("utf-8")
+            return base64.b64encode(f.read()).decode("utf-8")
     except Exception:
         return ""
 
@@ -144,9 +145,22 @@ def _parse_dt_parts(dt_str):
     return date_part, time_part, iso_month, month_abbr
 
 
+def _stage_info_from_name(stage_name, result_str):
+    if result_str != "Parasitized":
+        return PHASE_METADATA["healthy"]
+    s = (stage_name or "").lower()
+    if "gametocyte" in s:
+        return PHASE_METADATA["gametocyte"]
+    if "schizont" in s:
+        return PHASE_METADATA["schizont"]
+    if "trophozoite" in s and "ring" not in s:
+        return PHASE_METADATA["trophozoite"]
+    return PHASE_METADATA["ring"]
+
+
 def load_all_detections():
     records = []
-    fallback_b64 = load_static_image_b64("th.jpeg")
+    fallback_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
     if os.path.exists(DB_PATH):
         try:
             conn = sqlite3.connect(DB_PATH)
@@ -163,7 +177,7 @@ def load_all_detections():
                 if rel and os.path.exists(full_p):
                     try:
                         with Image.open(full_p) as im:
-                            b64 = _encode_rgb_thumbnail_b64(im)
+                            b64 = _encode_rgb_thumbnail_b64(im, size=(224, 224))
                     except Exception:
                         pass
                 if not b64:
@@ -264,7 +278,7 @@ def try_delete_sqlite_detection(detection_id):
         logger.warning(f"SQLite delete skipped: {e}")
 
 
-# ─── Model & ML Inference ─────────────────────────────────────────────────────
+# ─── Model & ML Inference (Keras 2 & Keras 3 Compatible) ──────────────────────
 @st.cache_resource
 def get_model():
     if not os.path.exists(MODEL_PATH):
@@ -276,7 +290,10 @@ def get_model():
 def get_grad_model():
     model = get_model()
     layer_name = next((l.name for l in reversed(model.layers) if "conv" in l.name.lower()), model.layers[-2].name)
-    return tf.keras.models.Model([model.inputs], [model.get_layer(layer_name).output, model.output])
+    return tf.keras.models.Model(
+        inputs=model.inputs,
+        outputs=[model.get_layer(layer_name).output, model.output],
+    )
 
 
 def preprocess_pil(pil_img, size=(224, 224)):
@@ -297,7 +314,8 @@ def generate_gradcam(img_array, class_index=0):
     try:
         grad_model = get_grad_model()
         with tf.GradientTape() as tape:
-            conv_out, preds = grad_model(img_array, training=False)
+            outputs = grad_model(img_array, training=False)
+            conv_out, preds = outputs[0], outputs[1]
             loss = preds[:, class_index] if preds.shape[-1] > 1 else preds[:, 0]
         grads = tape.gradient(loss, conv_out)
         pooled = tf.reduce_mean(grads, axis=(0, 1, 2))
@@ -378,7 +396,7 @@ def run_analysis(pil_img, check_blur=True, blur_threshold=50.0):
                 "stage_info": PHASE_METADATA["healthy"],
                 "rgb": rgb,
                 "overlay": None,
-                "b64": _encode_rgb_thumbnail_b64(pil_img, size=(80, 80)),
+                "b64": _encode_rgb_thumbnail_b64(pil_img, size=(224, 224)),
                 "heatmap_b64": "",
                 "date_part": now.strftime("%B %d, %Y"),
                 "time_part": now.strftime("%I:%M %p"),
@@ -402,7 +420,7 @@ def run_analysis(pil_img, check_blur=True, blur_threshold=50.0):
     overlay = overlay_heatmap(bgr, heatmap) if heatmap is not None else None
     stage_name, stage_conf, stage_info = classify_phase(bgr, heatmap, result == "Parasitized")
 
-    b64_thumb = _encode_rgb_thumbnail_b64(pil_img, size=(80, 80))
+    b64_thumb = _encode_rgb_thumbnail_b64(pil_img, size=(224, 224))
     heatmap_b64 = ""
     if overlay is not None:
         heatmap_b64 = _encode_rgb_thumbnail_b64(Image.fromarray(overlay), size=(224, 224))
@@ -449,19 +467,114 @@ def _detections_to_csv(detections):
     return buf.getvalue()
 
 
-def _single_report_text(d):
-    return (
-        "MALARIASCOPE PRO - CLINICAL ANALYSIS REPORT\n"
-        "===========================================\n"
-        f"Record ID      : #{d['id']}\n"
-        f"Date & Time    : {d['date_part']} at {d['time_part']}\n"
-        f"Diagnosis      : {d['result']}\n"
-        f"Confidence     : {d['confidence'] * 100:.1f}%\n"
-        f"Parasite Stage : {d['stage']}\n"
-        f"Stage Match    : {d.get('stage_confidence', d['confidence']) * 100:.1f}%\n"
-        "===========================================\n"
-        "Generated by MalariaScope Pro AI Diagnostic System\n"
-    )
+def generate_medical_report_html(result_str, confidence_float, stage_name, stage_info=None, img_b64="", heatmap_b64="", report_id=None, date_str=None):
+    """Exact HTML diagnostic report generator matching backend/static/js/report_share.js."""
+    is_parasitized = (result_str == "Parasitized")
+    conf_pct = f"{(confidence_float * 100 if confidence_float <= 1 else confidence_float):.1f}"
+    stage = stage_name or ("Ring Stage (Early Trophozoite)" if is_parasitized else "Uninfected (Healthy Erythrocyte)")
+    info = stage_info or _stage_info_from_name(stage, result_str)
+    rid = report_id or f"ANL-{datetime.now().strftime('%H%M%S')}"
+    dstr = date_str or datetime.now().strftime("%B %d, %Y %I:%M %p")
+    fallback_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
+    slide_src = f"data:image/jpeg;base64,{img_b64 or fallback_b64}"
+    heatmap_block = ""
+    if heatmap_b64:
+        heatmap_block = f"""
+            <div class="image-card">
+                <img src="data:image/jpeg;base64,{heatmap_b64}" alt="Grad-CAM Heatmap">
+                <div class="image-label">Grad-CAM Convolutional Attention Localization</div>
+            </div>"""
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malaria Diagnostic Report #{rid}</title>
+    <style>
+        * {{ box-sizing: border-box; }}
+        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 30px; color: #1e293b; background-color: #f8fafc; line-height: 1.5; }}
+        .report-card {{ max-width: 820px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 40px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }}
+        .report-header {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563eb; padding-bottom: 20px; margin-bottom: 25px; }}
+        .brand h1 {{ margin: 0; font-size: 26px; color: #2563eb; font-weight: 700; letter-spacing: -0.5px; }}
+        .brand p {{ margin: 4px 0 0; font-size: 13px; color: #64748b; }}
+        .report-meta {{ text-align: right; font-size: 13px; color: #475569; }}
+        .meta-tag {{ font-weight: 700; color: #0f172a; }}
+        .specimen-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; background: #f1f5f9; border-radius: 8px; padding: 16px 20px; margin-bottom: 25px; font-size: 14px; }}
+        .diagnosis-banner {{ text-align: center; padding: 24px; border-radius: 10px; margin-bottom: 30px; background: {'#fef2f2' if is_parasitized else '#f0fdf4'}; border: 2px solid {'#fecaca' if is_parasitized else '#bbf7d0'}; }}
+        .outcome-badge {{ display: inline-block; font-size: 22px; font-weight: 800; padding: 8px 24px; border-radius: 50px; color: #ffffff; background: {'#dc2626' if is_parasitized else '#059669'}; }}
+        .phase-pill {{ display: inline-block; margin-top: 12px; font-size: 15px; font-weight: 600; padding: 6px 18px; border-radius: 20px; background: {'#fef3c7' if is_parasitized else '#e0f2fe'}; color: {'#92400e' if is_parasitized else '#0369a1'}; border: 1px solid {'#fcd34d' if is_parasitized else '#bae6fd'}; }}
+        .confidence-text {{ margin-top: 10px; font-size: 14px; color: #64748b; }}
+        .section-title {{ font-size: 16px; font-weight: 700; color: #0f172a; margin: 28px 0 14px; border-left: 4px solid #2563eb; padding-left: 10px; text-transform: uppercase; letter-spacing: 0.5px; }}
+        .images-container {{ display: flex; gap: 20px; margin-bottom: 25px; }}
+        .image-card {{ flex: 1; text-align: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }}
+        .image-card img {{ max-width: 100%; height: 200px; object-fit: contain; border-radius: 6px; background: #ffffff; }}
+        .image-label {{ margin-top: 8px; font-size: 13px; font-weight: 600; color: #475569; }}
+        .data-table {{ width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 25px; }}
+        .data-table td {{ padding: 12px 14px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }}
+        .data-table td:first-child {{ width: 32%; font-weight: 600; color: #475569; background: #f8fafc; }}
+        .disclaimer-box {{ margin-top: 35px; padding: 16px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; font-size: 12px; color: #64748b; text-align: justify; }}
+        .report-footer {{ margin-top: 25px; padding-top: 15px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; }}
+        .print-btn-bar {{ text-align: center; margin-top: 25px; }}
+        .btn-action {{ background: #2563eb; color: #ffffff; font-size: 15px; font-weight: 600; padding: 10px 24px; border-radius: 6px; cursor: pointer; border: none; }}
+        @media print {{ body {{ background: #ffffff; padding: 0; }} .report-card {{ border: none; box-shadow: none; padding: 10px; }} .no-print {{ display: none !important; }} }}
+    </style>
+</head>
+<body>
+    <div class="report-card">
+        <div class="report-header">
+            <div class="brand">
+                <h1>MalariaScope Pro</h1>
+                <p>Advanced AI-Powered Parasitological Diagnostic Report</p>
+            </div>
+            <div class="report-meta">
+                <div>Report Reference: <span class="meta-tag">#{rid}</span></div>
+                <div>Date &amp; Time: <span class="meta-tag">{dstr}</span></div>
+                <div>Algorithm: <span class="meta-tag">Deep CNN + Grad-CAM Explainability</span></div>
+            </div>
+        </div>
+        <div class="specimen-grid">
+            <div><strong>Specimen:</strong> Peripheral Thin Blood Smear</div>
+            <div><strong>Stain:</strong> Giemsa Staining Protocol</div>
+            <div><strong>Microscopy:</strong> 100x Oil Immersion Brightfield</div>
+            <div><strong>Image Quality:</strong> Passed Blur &amp; Lighting Verification</div>
+        </div>
+        <div class="diagnosis-banner">
+            <div class="outcome-badge">{'POSITIVE - PARASITIZED' if is_parasitized else 'NEGATIVE - UNINFECTED'}</div>
+            <br>
+            <div class="phase-pill">Staged Phase: {stage}</div>
+            <div class="confidence-text">Model Classification Confidence: <strong>{conf_pct}%</strong></div>
+        </div>
+        <div class="section-title">Microscopic Imaging &amp; Model Attention</div>
+        <div class="images-container">
+            <div class="image-card">
+                <img src="{slide_src}" alt="Specimen Blood Smear">
+                <div class="image-label">Analyzed Microscopic Field</div>
+            </div>
+            {heatmap_block}
+        </div>
+        <div class="section-title">Diagnostic &amp; Clinical Staging Findings</div>
+        <table class="data-table">
+            <tr><td>Diagnostic Class</td><td><strong>{result_str}</strong> (Confidence: {conf_pct}%)</td></tr>
+            <tr><td>Malaria Phase / Stage</td><td><strong>{stage}</strong></td></tr>
+            <tr><td>Intraerythrocytic Timeline</td><td>{info.get('timeline', 'N/A')}</td></tr>
+            <tr><td>Morphological Features</td><td>{info.get('morphology', '')}</td></tr>
+            <tr><td>Clinical Implications</td><td>{info.get('clinical', '')}</td></tr>
+            <tr><td>WHO Management Guidance</td><td>{info.get('treatment', '')}</td></tr>
+        </table>
+        <div class="disclaimer-box">
+            <strong>Diagnostic Disclaimer:</strong> This report is produced by MalariaScope Pro AI inference engine trained on verified microscopic datasets (NIH). It is designed to assist clinical laboratory technicians and medical practitioners. Final diagnosis and therapeutic decision-making must be confirmed by a licensed medical practitioner in conjunction with patient clinical presentation.
+        </div>
+        <div class="report-footer">
+            <div>MalariaScope Pro Diagnostic Platform</div>
+            <div>Automated Laboratory Service • Verified Output</div>
+        </div>
+    </div>
+    <div class="print-btn-bar no-print">
+        <button class="btn-action" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+</body>
+</html>"""
 
 
 # ─── Full-Fidelity Custom CSS (Exact Flask Colors, Cards & Layout) ────────────
@@ -487,14 +600,8 @@ html, body, .stApp {
     color: #1e293b !important;
 }
 
-footer, #MainMenu {
-    display: none !important;
-}
-
-header[data-testid="stHeader"] {
-    background: transparent !important;
-    height: 0 !important;
-}
+footer, #MainMenu { display: none !important; }
+header[data-testid="stHeader"] { background: transparent !important; height: 0 !important; }
 
 .block-container {
     padding-top: 5.2rem !important;
@@ -512,13 +619,8 @@ header[data-testid="stHeader"] {
     box-shadow: 4px 0 10px rgba(0,0,0,0.1) !important;
 }
 
-[data-testid="stSidebar"] > div:first-child {
-    padding-top: 0.7rem !important;
-}
-
-[data-testid="stSidebar"] * {
-    color: rgba(255,255,255,0.86) !important;
-}
+[data-testid="stSidebar"] > div:first-child { padding-top: 0.7rem !important; }
+[data-testid="stSidebar"] * { color: rgba(255,255,255,0.86) !important; }
 
 .sidebar-logo {
     display: flex;
@@ -619,16 +721,9 @@ header[data-testid="stHeader"] {
     box-shadow: 0 2px 4px rgba(0,0,0,0.04);
 }
 
-@media (max-width: 768px) {
-    .dashboard-header { left: 0; }
-}
+@media (max-width: 768px) { .dashboard-header { left: 0; } }
 
-.header-search {
-    max-width: 380px;
-    width: 100%;
-    position: relative;
-}
-
+.header-search { max-width: 380px; width: 100%; position: relative; }
 .header-search input {
     border-radius: 20px;
     padding: 9px 20px 9px 40px;
@@ -639,55 +734,18 @@ header[data-testid="stHeader"] {
     color: #374151;
     outline: none;
 }
+.header-search i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #6b7280; font-size: 14px; }
 
-.header-search i {
-    position: absolute;
-    left: 15px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #6b7280;
-    font-size: 14px;
-}
-
-.user-profile {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.user-profile .user-info {
-    text-align: right;
-    line-height: 1.25;
-}
-
-.user-profile .user-name {
-    font-weight: 600;
-    font-size: 14px;
-    color: #1e293b;
-    margin: 0;
-}
-
-.user-profile .user-role {
-    font-size: 12px;
-    color: #6b7280;
-    margin: 0;
-}
-
+.user-profile { display: flex; align-items: center; gap: 12px; }
+.user-profile .user-info { text-align: right; line-height: 1.25; }
+.user-profile .user-name { font-weight: 600; font-size: 14px; color: #1e293b; margin: 0; }
+.user-profile .user-role { font-size: 12px; color: #6b7280; margin: 0; }
 .user-profile .avatar-circle {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background-color: #2563eb;
-    color: white;
-    font-weight: 700;
-    font-size: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid #e5e7eb;
+    width: 40px; height: 40px; border-radius: 50%; background-color: #2563eb; color: white;
+    font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #e5e7eb;
 }
 
-/* ─── Stats KPI Cards (Exact dashboard.html Styling) ─── */
+/* ─── Stats KPI Cards ─── */
 .stats-card {
     background: #ffffff;
     border-radius: 12px;
@@ -696,200 +754,48 @@ header[data-testid="stHeader"] {
     height: 100%;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
+.stats-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.08); }
 
-.stats-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 14px rgba(0,0,0,0.08);
-}
-
-.kpi-icon-box {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    margin-bottom: 12px;
-}
-
+.kpi-icon-box { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
 .kpi-icon-blue  { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
 .kpi-icon-red   { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
 .kpi-icon-green { background: rgba(5, 150, 105, 0.12); color: #059669; }
 .kpi-icon-teal  { background: rgba(13, 202, 240, 0.15); color: #0891b2; }
 
-.stats-card .title {
-    font-size: 13.5px;
-    font-weight: 500;
-    color: #6b7280;
-    margin-bottom: 4px;
-}
-
-.stats-card .value {
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.15;
-    margin-bottom: 6px;
-    color: #1e293b;
-}
-
-.stats-card .trend {
-    font-size: 12px;
-    font-weight: 500;
-}
+.stats-card .title { font-size: 13.5px; font-weight: 500; color: #6b7280; margin-bottom: 4px; }
+.stats-card .value { font-size: 28px; font-weight: 700; line-height: 1.15; margin-bottom: 6px; color: #1e293b; }
+.stats-card .trend { font-size: 12px; font-weight: 500; }
 
 /* ─── Cards & Upload Styling ─── */
-.white-card {
-    background: #ffffff;
-    border-radius: 12px;
-    padding: 1.4rem;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-}
+.white-card { background: #ffffff; border-radius: 12px; padding: 1.4rem; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+.upload-area-box { border: 2px dashed #e5e7eb; border-radius: 12px; padding: 2rem 1.2rem; text-align: center; background: #ffffff; transition: all 0.25s ease; }
+.upload-area-box:hover { border-color: #2563eb; background: rgba(37, 99, 235, 0.02); }
 
-.upload-area-box {
-    border: 2px dashed #e5e7eb;
-    border-radius: 12px;
-    padding: 2rem 1.2rem;
-    text-align: center;
-    background: #ffffff;
-    transition: all 0.25s ease;
-}
+[data-testid="stFileUploader"] { margin-top: 0.5rem !important; }
+[data-testid="stFileUploader"] section { border-radius: 10px !important; border: 1px solid #cbd5e1 !important; background: #ffffff !important; color: #1e293b !important; }
+[data-testid="stFileUploader"] section small, [data-testid="stFileUploader"] section span { color: #475569 !important; }
+[data-testid="stFileUploader"] button { background-color: #2563eb !important; color: #ffffff !important; border: none !important; border-radius: 8px !important; font-weight: 600 !important; }
+[data-testid="stFileUploader"] button:hover { background-color: #1d4ed8 !important; }
 
-.upload-area-box:hover {
-    border-color: #2563eb;
-    background: rgba(37, 99, 235, 0.02);
-}
-
-[data-testid="stFileUploader"] {
-    margin-top: 0.5rem !important;
-}
-
-[data-testid="stFileUploader"] section {
-    border-radius: 10px !important;
-    border: 1px solid #cbd5e1 !important;
-    background: #ffffff !important;
-    color: #1e293b !important;
-}
-
-[data-testid="stFileUploader"] section small,
-[data-testid="stFileUploader"] section span {
-    color: #475569 !important;
-}
-
-[data-testid="stFileUploader"] button {
-    background-color: #2563eb !important;
-    color: #ffffff !important;
-    border: none !important;
-    border-radius: 8px !important;
-    font-weight: 600 !important;
-}
-
-[data-testid="stFileUploader"] button:hover {
-    background-color: #1d4ed8 !important;
-}
-
-.stApp .main button[kind="primary"] {
-    background-color: #2563eb !important;
-    border-color: #2563eb !important;
-    color: #ffffff !important;
-    border-radius: 8px !important;
-    font-weight: 600 !important;
-}
-
-.stApp .main button[kind="primary"]:hover {
-    background-color: #1d4ed8 !important;
-    border-color: #1d4ed8 !important;
-}
-
-.stApp .main [data-testid="stDownloadButton"] button {
-    border-radius: 8px !important;
-    font-weight: 500 !important;
-    border-color: #cbd5e1 !important;
-    color: #1e293b !important;
-    background-color: #ffffff !important;
-}
-
-.stApp .main [data-testid="stDownloadButton"] button:hover {
-    border-color: #2563eb !important;
-    color: #2563eb !important;
-}
+.stApp .main button[kind="primary"] { background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 600 !important; }
+.stApp .main button[kind="primary"]:hover { background-color: #1d4ed8 !important; border-color: #1d4ed8 !important; }
+.stApp .main [data-testid="stDownloadButton"] button { border-radius: 8px !important; font-weight: 500 !important; border-color: #cbd5e1 !important; color: #1e293b !important; background-color: #ffffff !important; }
+.stApp .main [data-testid="stDownloadButton"] button:hover { border-color: #2563eb !important; color: #2563eb !important; }
 
 /* ─── Table / Badges / Timeline / Hero ─── */
-.table-custom {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13.5px;
-    background: #ffffff;
-}
+.table-custom { width: 100%; border-collapse: collapse; font-size: 13.5px; background: #ffffff; }
+.table-custom th { background-color: #f8fafc; color: #374151; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+.table-custom td { padding: 13px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #1e293b; }
+.table-custom tr:hover td { background-color: #f8fafc; }
 
-.table-custom th {
-    background-color: #f8fafc;
-    color: #374151;
-    font-weight: 600;
-    padding: 12px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    text-align: left;
-}
-
-.table-custom td {
-    padding: 13px 16px;
-    border-bottom: 1px solid #f1f5f9;
-    vertical-align: middle;
-    color: #1e293b;
-}
-
-.table-custom tr:hover td {
-    background-color: #f8fafc;
-}
-
-.badge-pill-custom {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 600;
-}
-
+.badge-pill-custom { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 .badge-parasitized-custom { background-color: #dc2626; color: #ffffff; }
 .badge-uninfected-custom { background-color: #059669; color: #ffffff; }
 
-.bg-gradient-stages {
-    background: linear-gradient(90deg, #0dcaf0 0%, #ffc107 40%, #dc3545 75%, #0d6efd 100%) !important;
-}
-
-.stage-milestone {
-    width: 38px;
-    height: 38px;
-    font-weight: 700;
-    font-size: 15px;
-    z-index: 2;
-}
-
-.phase-icon-box {
-    width: 50px;
-    height: 50px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.hero-banner {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
-    color: #ffffff;
-    border-radius: 16px;
-    padding: 2.5rem;
-    box-shadow: 0 10px 25px rgba(37, 99, 235, 0.2);
-}
-
-.about-banner {
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-    color: #ffffff;
-    border-radius: 16px;
-    padding: 2.2rem;
-}
+.bg-gradient-stages { background: linear-gradient(90deg, #0dcaf0 0%, #ffc107 40%, #dc3545 75%, #0d6efd 100%) !important; }
+.stage-milestone { width: 38px; height: 38px; font-weight: 700; font-size: 15px; z-index: 2; }
+.phase-icon-box { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+.about-banner { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; border-radius: 16px; padding: 2.2rem; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -902,17 +808,18 @@ def init_session_state():
         "user_name": "dk",
         "user_email": "researcher@malariascope.org",
         "user_role": "Medical Researcher",
+        "avatar_b64": "",
         "active_result": None,
         "last_dash_upload_key": None,
         "last_new_upload_key": None,
         "batch_results": None,
         "selected_record_id": None,
+        "dash_page_num": 1,
         "blur_check_enabled": True,
         "blur_threshold": 50.0,
         "notif_email": True,
         "notif_browser": False,
         "notif_weekly": True,
-        "show_heatmap_inline": False,
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -960,9 +867,15 @@ def render_sidebar():
 def render_top_header():
     uname = st.session_state.get("user_name", "dk")
     urole = st.session_state.get("user_role", "Medical Researcher")
+    avatar_b64 = st.session_state.get("avatar_b64", "")
     initials = "".join(part[0].upper() for part in uname.split()[:2]) or "DK"
     if len(initials) == 1 and len(uname) >= 2:
         initials = uname[:2].upper()
+
+    if avatar_b64:
+        avatar_html = f'<img src="data:image/jpeg;base64,{avatar_b64}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #e5e7eb;" alt="Profile">'
+    else:
+        avatar_html = f'<div class="avatar-circle">{initials}</div>'
 
     st.markdown(f"""
 <header class="dashboard-header">
@@ -975,7 +888,7 @@ def render_top_header():
             <p class="user-name">{uname}</p>
             <p class="user-role">{urole}</p>
         </div>
-        <div class="avatar-circle">{initials}</div>
+        {avatar_html}
     </div>
 </header>
 """, unsafe_allow_html=True)
@@ -1075,19 +988,23 @@ def render_analysis_result_card(res, key_prefix="res"):
         if res.get("overlay") is not None:
             st.image(res["overlay"], caption="Grad-CAM Attention Heatmap", use_container_width=True)
 
+    html_report = generate_medical_report_html(
+        result_str=res_str,
+        confidence_float=conf,
+        stage_name=stage_name,
+        stage_info=stage_info,
+        img_b64=res.get("b64", ""),
+        heatmap_b64=res.get("heatmap_b64", ""),
+        date_str=f"{res['date_part']} {res['time_part']}",
+    )
+
     dl1, dl2, dl3 = st.columns(3)
     with dl1:
-        report_txt = (
-            f"Diagnosis: {res_str}\nConfidence: {conf:.1%}\n"
-            f"Stage: {stage_name} ({stage_conf:.1%})\n"
-            f"Timeline: {stage_info.get('timeline', 'N/A')}\n"
-            f"Treatment: {stage_info.get('treatment', '')}\n"
-        )
         st.download_button(
-            "Download Report",
-            data=report_txt,
-            file_name=f"malaria_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
-            mime="text/plain",
+            "Download Report (HTML)",
+            data=html_report,
+            file_name=f"MalariaScope_Report_{datetime.now().strftime('%Y-%m-%d')}_{res_str}.html",
+            mime="text/html",
             key=f"{key_prefix}_dl_report",
             use_container_width=True,
         )
@@ -1105,6 +1022,21 @@ def render_analysis_result_card(res, key_prefix="res"):
         if st.button("View Phases Guide", key=f"{key_prefix}_go_phases", use_container_width=True):
             st.session_state.current_page = "Malaria Phases"
             st.rerun()
+
+    with st.expander("Share Diagnostic Report Summary"):
+        summary_text = (
+            "MALARIASCOPE PRO - DIAGNOSTIC SUMMARY\n"
+            "--------------------------------------\n"
+            f"• Status: {res_str} ({conf * 100:.1f}% Confidence)\n"
+            f"• Staged Phase: {stage_name}\n"
+            f"• Date: {res['date_part']} {res['time_part']}\n"
+            "• AI Engine: Deep CNN with Grad-CAM Attention\n"
+            "--------------------------------------\n"
+            "Verified through Giemsa Thin Blood Smear Analysis."
+        )
+        st.code(summary_text, language=None)
+        mailto_url = f"mailto:?subject={quote(f'Malaria Diagnostic Report - {res_str}')}&body={quote(summary_text)}"
+        st.markdown(f'<a href="{mailto_url}" class="btn btn-outline-success btn-sm"><i class="fas fa-envelope me-2"></i>Email Diagnostic Summary</a>', unsafe_allow_html=True)
 
 
 def render_detection_detail_modal(detections):
@@ -1126,11 +1058,11 @@ def render_detection_detail_modal(detections):
                 st.rerun()
 
         img_col1, img_col2, meta_col = st.columns([1, 1, 2])
+        fallback_b64 = load_static_b64(STATIC_IMG_DIR, "pexels-photo-256262.webp")
         with img_col1:
-            if rec.get("b64"):
-                st.image(base64.b64decode(rec["b64"]), caption="Microscopic Slide", use_container_width=True)
-            else:
-                st.info("No slide preview")
+            show_b64 = rec.get("b64") or fallback_b64
+            if show_b64:
+                st.image(base64.b64decode(show_b64), caption="Microscopic Slide", use_container_width=True)
         with img_col2:
             if rec.get("heatmap_b64"):
                 st.image(base64.b64decode(rec["heatmap_b64"]), caption="Grad-CAM Heatmap", use_container_width=True)
@@ -1142,16 +1074,25 @@ def render_detection_detail_modal(detections):
             st.markdown(f"**Overall Confidence:** `{rec['confidence'] * 100:.1f}%`")
             st.markdown(f"**Parasite Stage:** `{rec['stage']}`")
             st.markdown(f"**Phase Match:** `{rec.get('stage_confidence', rec['confidence']) * 100:.1f}%`")
+            rep_html = generate_medical_report_html(
+                result_str=rec["result"],
+                confidence_float=rec["confidence"],
+                stage_name=rec["stage"],
+                img_b64=rec.get("b64", ""),
+                heatmap_b64=rec.get("heatmap_b64", ""),
+                report_id=rec["id"],
+                date_str=f"{rec['date_part']} {rec['time_part']}",
+            )
             st.download_button(
-                "Download Full Clinical Report",
-                data=_single_report_text(rec),
-                file_name=f"malaria_analysis_{rec['id']}.txt",
-                mime="text/plain",
+                "Download Full Medical Report (HTML)",
+                data=rep_html,
+                file_name=f"MalariaScope_Report_{rec['id']}_{rec['result']}.html",
+                mime="text/html",
                 key=f"detail_dl_{rec['id']}",
             )
 
 
-def render_detections_table(detections, max_rows=10, key_prefix="dash", title="Recent Analyses"):
+def render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses"):
     f1, f2, f3, f4 = st.columns([2.4, 1.4, 1.5, 1.2])
     with f1:
         search_q = st.text_input("Search in analysis history", placeholder="Search by ID, result, phase, or date...", key=f"{key_prefix}_search")
@@ -1165,7 +1106,7 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash", title="R
         st.download_button(
             "Export CSV",
             data=_detections_to_csv(detections),
-            file_name=f"malaria_analyses_{datetime.now().strftime('%Y%m%d')}.csv",
+            file_name=f"malaria_analyses_{datetime.now().strftime('%Y-%m-%d')}.csv",
             mime="text/csv",
             key=f"{key_prefix}_export_csv",
             use_container_width=True,
@@ -1190,10 +1131,16 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash", title="R
 
     render_detection_detail_modal(detections)
 
-    # Exact localhost HTML table look inside white card
-    fallback_b64 = load_static_image_b64("th.jpeg")
+    total_pages = max(1, (len(filtered) + per_page - 1) // per_page)
+    page_state_key = f"{key_prefix}_page_num"
+    if page_state_key not in st.session_state:
+        st.session_state[page_state_key] = 1
+    curr_page = min(max(1, st.session_state[page_state_key]), total_pages)
+    start_idx = (curr_page - 1) * per_page
+    shown = filtered[start_idx:start_idx + per_page]
+
+    fallback_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
     rows_html = ""
-    shown = filtered[:max_rows]
     for d in shown:
         b64_src = d.get("b64") or fallback_b64
         img_src = f"data:image/jpeg;base64,{b64_src}" if b64_src else ""
@@ -1222,7 +1169,7 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash", title="R
 <div class="card border-0 shadow-sm mt-2 mb-3" style="border-radius: 12px; background: white; overflow: hidden;">
     <div class="p-3 px-4 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e5e7eb;">
         <h5 class="mb-0 fw-semibold" style="font-size: 16px; color: #1e293b;">{title}</h5>
-        <span class="badge bg-light text-dark border">Showing {len(shown)} of {len(filtered)}</span>
+        <span class="badge bg-light text-dark border">Page {curr_page} of {total_pages} · {len(filtered)} records</span>
     </div>
     <div class="table-responsive">
         <table class="table-custom">
@@ -1244,7 +1191,19 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash", title="R
 </div>
 """, unsafe_allow_html=True)
 
-    # Interactive Row Action Controls (View / Download / Delete)
+    if total_pages > 1:
+        p1, p2, p3 = st.columns([1, 3, 1])
+        with p1:
+            if st.button("Previous", disabled=(curr_page <= 1), key=f"{key_prefix}_prev_pg", use_container_width=True):
+                st.session_state[page_state_key] = curr_page - 1
+                st.rerun()
+        with p2:
+            st.markdown(f"<div class='text-center small text-muted pt-2'>Showing {start_idx + 1}–{min(start_idx + per_page, len(filtered))} of {len(filtered)}</div>", unsafe_allow_html=True)
+        with p3:
+            if st.button("Next", disabled=(curr_page >= total_pages), key=f"{key_prefix}_next_pg", use_container_width=True):
+                st.session_state[page_state_key] = curr_page + 1
+                st.rerun()
+
     with st.container(border=True):
         act1, act2, act3, act4 = st.columns([2.6, 1.1, 1.2, 1.1])
         record_map = {f"#{d['id']} — {d['result']} ({d['confidence']*100:.1f}%) · {d['date_part']}": d for d in shown}
@@ -1256,11 +1215,20 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash", title="R
                 st.session_state.selected_record_id = chosen["id"]
                 st.rerun()
         with act3:
+            rep_html = generate_medical_report_html(
+                result_str=chosen["result"],
+                confidence_float=chosen["confidence"],
+                stage_name=chosen["stage"],
+                img_b64=chosen.get("b64", ""),
+                heatmap_b64=chosen.get("heatmap_b64", ""),
+                report_id=chosen["id"],
+                date_str=f"{chosen['date_part']} {chosen['time_part']}",
+            )
             st.download_button(
                 "Download Report",
-                data=_single_report_text(chosen),
-                file_name=f"report_{chosen['id']}.txt",
-                mime="text/plain",
+                data=rep_html,
+                file_name=f"MalariaScope_Report_{chosen['id']}_{chosen['result']}.html",
+                mime="text/html",
                 key=f"{key_prefix}_act_dl",
                 use_container_width=True,
             )
@@ -1273,39 +1241,45 @@ def render_detections_table(detections, max_rows=10, key_prefix="dash", title="R
                 st.rerun()
 
 
-# ─── Page 0: Home (Exact home.html Content & Images) ──────────────────────────
+# ─── Page 0: Home (Exact home.html Content, Images & Texts) ──────────────────
 def page_home():
     render_top_header()
-    hero_img_b64 = load_static_image_b64("pexels-photo-256262.webp")
-    demo_img_b64 = load_static_image_b64("th.jpeg")
+    hero_img_b64 = load_static_b64(STATIC_IMG_DIR, "pexels-photo-256262.webp")
+    hero_bg_b64 = load_static_b64(STATIC_CSS_DIR, "hero-background.jpg")
+    demo_img_b64 = load_static_b64(STATIC_IMG_DIR, "th.jpeg")
 
-    hero_img_tag = f'<img src="data:image/webp;base64,{hero_img_b64}" style="width:100%;max-width:340px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,0.35);" alt="Microscope Blood Sample">' if hero_img_b64 else ""
+    hero_bg_css = (
+        f"linear-gradient(rgba(15, 23, 42, 0.78), rgba(30, 58, 138, 0.84)), url('data:image/jpeg;base64,{hero_bg_b64}') center/cover no-repeat"
+        if hero_bg_b64
+        else "linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%)"
+    )
+    hero_img_tag = (
+        f'<img src="data:image/webp;base64,{hero_img_b64}" style="width:100%;max-width:340px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,0.4);" alt="Microscope Blood Sample">'
+        if hero_img_b64 else ""
+    )
 
     st.markdown(f"""
-<div class="hero-banner mb-4">
+<div style="background:{hero_bg_css}; color:#ffffff; border-radius:16px; padding:2.5rem; box-shadow:0 10px 25px rgba(37, 99, 235, 0.2);" class="mb-4">
     <div class="row align-items-center g-4">
-        <div class="col-md-5 text-center">
-            {hero_img_tag}
-        </div>
+        <div class="col-md-5 text-center">{hero_img_tag}</div>
         <div class="col-md-7">
-            <span class="badge bg-info text-dark mb-2 px-3 py-1">AI-Powered Clinical Diagnostic System</span>
-            <h1 class="fw-bold mb-3" style="font-size: 2.2rem;">Malaria Detection Made Easy</h1>
-            <p class="mb-0" style="font-size: 1.05rem; color: rgba(255,255,255,0.88);">
-                Detect malaria with high accuracy using our AI-powered deep learning system. Fast, reliable, and secure with Grad-CAM explainability and WHO developmental phase staging.
+            <h1 class="fw-bold mb-3" style="font-size: 2.3rem;">Malaria Detection Made Easy</h1>
+            <p class="mb-0" style="font-size: 1.05rem; color: rgba(255,255,255,0.9);">
+                Detect malaria with high accuracy using our AI-powered deep learning system. Fast, reliable, and secure.
             </p>
         </div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-    b1, b2, b3 = st.columns([1.2, 1.2, 4])
+    b1, b2, b3 = st.columns([1.2, 1.4, 3.8])
     with b1:
-        if st.button("Open Dashboard", type="primary", use_container_width=True, key="home_go_dash"):
+        if st.button("Try Demo", type="primary", use_container_width=True, key="home_go_dash"):
             st.session_state.current_page = "Dashboard"
             st.rerun()
     with b2:
-        if st.button("Try New Analysis", use_container_width=True, key="home_go_new"):
-            st.session_state.current_page = "New Analysis"
+        if st.button("Explore Phases Guide", use_container_width=True, key="home_go_phases"):
+            st.session_state.current_page = "Malaria Phases"
             st.rerun()
 
     st.markdown("""
@@ -1329,7 +1303,7 @@ def page_home():
         <div class="white-card text-center h-100">
             <div class="text-info mb-3" style="font-size:2.4rem;"><i class="fas fa-chart-line"></i></div>
             <h5 class="fw-semibold mb-2">Instant Results</h5>
-            <p class="text-muted small mb-0">Receive reliable, real-time diagnostic results along with confidence levels and Grad-CAM heatmaps in seconds.</p>
+            <p class="text-muted small mb-0">Receive reliable, real-time diagnostic results along with confidence levels in just seconds.</p>
         </div>
     </div>
 </div>
@@ -1344,36 +1318,82 @@ def page_home():
 </div>
 """, unsafe_allow_html=True)
 
-    demo_tag = f'<img src="data:image/jpeg;base64,{demo_img_b64}" class="img-fluid rounded shadow-sm" style="max-height:240px;" alt="Blood cell demo">' if demo_img_b64 else ""
-    st.markdown(f"""
-<div class="white-card mb-4">
-    <div class="row align-items-center g-4">
-        <div class="col-md-5 text-center">{demo_tag}</div>
-        <div class="col-md-7">
-            <h4 class="fw-bold mb-2">Experience the Power of AI Diagnosis</h4>
-            <p class="text-muted mb-3">Test our system with sample blood smear images or upload your own to see instant classification, Grad-CAM localization, and clinical treatment guidance.</p>
-        </div>
-    </div>
+    demo_col1, demo_col2 = st.columns([1, 1.4], gap="medium")
+    with demo_col1:
+        if demo_img_b64:
+            st.image(base64.b64decode(demo_img_b64), caption="Sample Blood Cell Smear", use_container_width=True)
+    with demo_col2:
+        st.markdown("""
+<div class="white-card h-100">
+    <h4 class="fw-bold mb-2">Try Our Demo</h4>
+    <h5 class="fw-semibold text-primary mb-2">Experience the Power of AI Diagnosis</h5>
+    <p class="text-muted small mb-3">Test our system with sample images or upload your own to see how it works.</p>
 </div>
+""", unsafe_allow_html=True)
+        if st.button("Run Live Demo on Sample Cell", type="primary", key="home_demo_run"):
+            sample_path = os.path.join(STATIC_IMG_DIR, "th.jpeg")
+            if os.path.exists(sample_path):
+                with st.spinner("Running CNN + Grad-CAM demo..."):
+                    demo_res = run_analysis(Image.open(sample_path), check_blur=False)
+                    st.session_state["active_result"] = demo_res
+                    record_new_detection(demo_res)
+                    st.session_state.current_page = "Dashboard"
+                    st.rerun()
 
-<div class="about-banner mb-4">
+    st.markdown("""
+<div class="about-banner mt-4 mb-4">
     <h3 class="fw-bold mb-2">About MalariaScope</h3>
-    <p class="mb-2" style="color:rgba(255,255,255,0.85);">Developed as a B.Tech Computer Science Engineering project at Parul University, MalariaScope leverages deep learning to provide accessible malaria diagnosis.</p>
-    <p class="mb-4" style="color:rgba(255,255,255,0.85);">Our CNN model was trained on 27,558 images from the NIH dataset, achieving clinical-grade accuracy.</p>
+    <p class="mb-2" style="color:rgba(255,255,255,0.88);">Developed as a B.Tech Computer Science Engineering project at Parul University, MalariaScope leverages deep learning to provide accessible malaria diagnosis.</p>
+    <p class="mb-4" style="color:rgba(255,255,255,0.88);">Our CNN model was trained on 27,558 images from the NIH dataset, achieving clinical-grade accuracy.</p>
     <div class="row text-center g-3">
         <div class="col-md-4"><div class="p-3 rounded" style="background:rgba(255,255,255,0.08);"><h2 class="fw-bold text-info mb-0">97.01%</h2><small>Accuracy</small></div></div>
         <div class="col-md-4"><div class="p-3 rounded" style="background:rgba(255,255,255,0.08);"><h2 class="fw-bold text-success mb-0">27,558+</h2><small>Training Images</small></div></div>
         <div class="col-md-4"><div class="p-3 rounded" style="background:rgba(255,255,255,0.08);"><h2 class="fw-bold text-warning mb-0">2.99%</h2><small>False Positive Rate</small></div></div>
     </div>
 </div>
+
+<div class="white-card mb-4">
+    <h4 class="fw-bold mb-2">Learn More About This Project</h4>
+    <p class="text-muted small mb-3">
+        This project is a deep learning-based malaria detection system. It uses a Convolutional Neural Network (CNN) to analyze blood smear images and detect the presence of malaria parasites. The goal is to assist medical professionals with faster and more accurate diagnosis.
+    </p>
+    <h6 class="fw-bold">Key Features:</h6>
+    <ul class="small text-muted mb-0">
+        <li>Image upload and analysis</li>
+        <li>Accurate prediction with trained CNN model</li>
+        <li>Interactive user interface</li>
+        <li>Fast and responsive design</li>
+    </ul>
+</div>
 """, unsafe_allow_html=True)
 
-    with st.expander("Privacy Policy, Terms & Conditions, and Support Contact"):
+    with st.expander("Privacy Policy & Terms and Conditions"):
         st.markdown("""
-**Privacy Policy:** Personal registration details and diagnostic slide uploads are used solely to provide malaria detection results and manage your session history.  
-**Terms & Conditions:** Malaria Detection is an educational and diagnostic aid, not a replacement for professional medical care. Always verify results with a qualified clinician.  
-**Support Contact:** `support@malariadetection.com`
+### Privacy Policy
+We respect your privacy and are committed to protecting your personal information.
+1. **Information We Collect:** Name, email, contact details during registration, uploaded diagnostic images/results, and usage data.
+2. **Use of Collected Information:** Provide accurate malaria detection, manage user accounts, and enhance platform performance.
+3. **Data Security:** Strong encryption and protection protocols to secure your data.
+4. **Third-Party Disclosure:** We do not sell or share your data except under legal obligations.
+5. **User Rights:** Request to access, update, or delete your data at any time.
+6. **Contact Us:** `support@malariadetection.com` / `panditiakhilnaidu@gmail.com`
+
+### Terms and Conditions
+1. **Use of Service:** Malaria Detection is an educational and diagnostic aid, not a replacement for professional care.
+2. **User Responsibilities:** Provide valid data, do not misuse services, and keep diagnostic results confidential.
+3. **Intellectual Property:** All content belongs to Malaria Detection.
+4. **Limitation of Liability:** We strive for accuracy but do not claim 100% reliability. Use results at your discretion.
+5. **Modifications:** Terms may be updated at any time.
 """)
+
+    st.markdown("""
+<div class="white-card mt-3">
+    <div class="row g-3 small text-muted">
+        <div class="col-md-6"><strong>Contact:</strong> Panditi Akhil · Parul University, Vadodara · <code>panditiakhilnaidu@gmail.com</code></div>
+        <div class="col-md-6 text-md-end">© 2025 Malaria Detection. B.Tech CSE Project.</div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 
 # ─── Page 1: Dashboard (Exact dashboard.html Layout & Colors) ──────────────────
@@ -1462,7 +1482,6 @@ def page_dashboard(detections):
             upload_sig = f"{uploaded_file.name}:{uploaded_file.size}"
             pil_img = Image.open(uploaded_file)
             st.image(pil_img, caption=f"Preview: {uploaded_file.name}", width=220)
-            # Auto-analyze immediately on new file selection (matching localhost JS behavior)
             if st.session_state.get("last_dash_upload_key") != upload_sig:
                 with st.spinner("Analyzing image..."):
                     new_res = run_analysis(
@@ -1501,7 +1520,7 @@ def page_dashboard(detections):
 </div>
 """, unsafe_allow_html=True)
 
-    render_detections_table(detections, max_rows=10, key_prefix="dash", title="Recent Analyses")
+    render_detections_table(detections, per_page=5, key_prefix="dash", title="Recent Analyses")
 
 
 # ─── Page 2: New Analysis (Exact new_analysis.html Layout + Batch) ────────────
@@ -1591,7 +1610,7 @@ def page_new_analysis():
         st.markdown("""
 <div class="white-card mb-3">
     <h5 class="fw-semibold mb-1"><i class="fas fa-layer-group text-primary me-2"></i>Batch Upload</h5>
-    <p class="text-muted small mb-0">Drop multiple images or click to browse (max 50 images). Supported formats: PNG, JPG, JPEG, TIFF, BMP.</p>
+    <p class="text-muted small mb-0">Drop multiple images here or click to browse (max 50 images). Supported formats: PNG, JPG, JPEG, TIFF, BMP.</p>
 </div>
 """, unsafe_allow_html=True)
         batch_files = st.file_uploader(
@@ -1650,7 +1669,7 @@ def page_new_analysis():
             st.download_button(
                 "Download Batch CSV Report",
                 data=csv_buf.getvalue(),
-                file_name=f"malaria_batch_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+                file_name=f"malaria_batch_report_{datetime.now().strftime('%Y-%m-%d')}.csv",
                 mime="text/csv",
                 key="dl_batch_csv",
             )
@@ -1790,7 +1809,7 @@ def page_phases(detections):
                         <div class="col-6"><strong>Timeline:</strong> 0 to 18 Hours</div>
                         <div class="col-6"><strong>Cell Area:</strong> 5% - 15% of RBC</div>
                         <div class="col-6"><strong>Severity:</strong> Early / Mild</div>
-                        <div class="col-6"><strong>Sensitivity:</strong> Highly Sensitive to ACT</div>
+                        <div class="col-6"><strong>Drug Sensitivity:</strong> Highly Sensitive to ACT</div>
                     </div>
                 </div>
                 <h6 class="fw-bold text-dark"><i class="fas fa-microscope text-primary me-2"></i>Morphological Identifiers</h6>
@@ -1800,7 +1819,7 @@ def page_phases(detections):
                     <li>Red blood cell preserves normal size, shape, and staining without marked deformation.</li>
                     <li>Multiple rings in a single RBC frequently indicate high parasitemia (<em>P. falciparum</em>).</li>
                 </ul>
-                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical & Pathological Impact</h6>
+                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical &amp; Pathological Impact</h6>
                 <p class="text-muted small mb-3">Young rings circulate openly in peripheral capillary beds. Since cytoadherence knobs have not yet fully formed on the erythrocyte membrane, this stage represents the optimal window for curative therapeutic intervention.</p>
                 <div class="alert alert-info py-2 px-3 small mb-0"><strong>WHO Recommendation:</strong> Standard 3-day oral Artemisinin-based Combination Therapy (ACT), e.g., Artemether-Lumefantrine.</div>
             </div>
@@ -1829,7 +1848,7 @@ def page_phases(detections):
                     <li>RBC may show Schüffner's dots (<em>P. vivax</em>) or Maurer's clefts (<em>P. falciparum</em>).</li>
                     <li>Vacuole becomes less conspicuous as cytoplasmic volume expands.</li>
                 </ul>
-                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical & Pathological Impact</h6>
+                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical &amp; Pathological Impact</h6>
                 <p class="text-muted small mb-3">Parasite actively digests erythrocyte hemoglobin inside digestive vacuoles. Expresses PfEMP1 adhesion ligands causing sequestration in deep capillary beds of brain, lungs, and kidneys.</p>
                 <div class="alert alert-warning py-2 px-3 small mb-0"><strong>WHO Recommendation:</strong> Rapid initiation of ACT. Supplement with Paracetamol for temperature control and oral hydration.</div>
             </div>
@@ -1856,10 +1875,10 @@ def page_phases(detections):
                     <li>Multiple distinct chromatin masses formed through nuclear division (schizogony).</li>
                     <li>Cluster of <strong>8 to 24 individual merozoites</strong> surrounding a dense central clump of dark hemozoin pigment.</li>
                     <li>Host erythrocyte is stretched, swollen, or ruptured.</li>
-                    <li>Mature schizonts of <em>P. falciparum</em> are rarely seen in peripheral blood due to deep tissue sequestration.</li>
+                    <li>Mature schizonts of <em>P. falciparum</em> are rarely seen in peripheral blood due to intense deep tissue sequestration.</li>
                 </ul>
-                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical & Pathological Impact</h6>
-                <p class="text-muted small mb-3">Rupture of schizonts releases synchronous waves of merozoites, hemozoin, and GPI, triggering violent cytokine storms (TNF-α, IL-1), severe rigor, and acute hemolytic anemia.</p>
+                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical &amp; Pathological Impact</h6>
+                <p class="text-muted small mb-3">Rupture of schizonts releases synchronous waves of merozoites, hemozoin, and glycosylphosphatidylinositol (GPI), triggering violent cytokine storms (TNF-α, IL-1), severe rigor, and acute hemolytic anemia.</p>
                 <div class="alert alert-danger py-2 px-3 small mb-0"><strong>Emergency Protocol:</strong> Intensive clinical monitoring. If danger signs appear (delirium, jaundice, prostration), start IV Artesunate immediately.</div>
             </div>
         </div>
@@ -1887,7 +1906,7 @@ def page_phases(detections):
                     <li>Microgametocyte (male): diffuse, pale blue-pink cytoplasm with dispersed chromatin.</li>
                     <li>Macrogametocyte (female): deep blue cytoplasm with compact central chromatin and coarse pigment.</li>
                 </ul>
-                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical & Pathological Impact</h6>
+                <h6 class="fw-bold text-dark mt-3"><i class="fas fa-heartbeat text-danger me-2"></i>Clinical &amp; Pathological Impact</h6>
                 <p class="text-muted small mb-3">Gametocytes do not cause acute pathology or red cell destruction in humans. However, they circulate in blood for weeks, allowing mosquitoes to transmit malaria to others.</p>
                 <div class="alert alert-primary py-2 px-3 small mb-0"><strong>WHO Recommendation:</strong> Add single low-dose Primaquine (0.25 mg/kg) to ACT to clear gametocytes and prevent vector transmission.</div>
             </div>
@@ -1936,7 +1955,7 @@ def page_phases(detections):
                     <th>Phase / Stage</th>
                     <th>Cycle Time</th>
                     <th>Key Visual Features</th>
-                    <th>RBC Size & Shape</th>
+                    <th>RBC Size &amp; Shape</th>
                     <th>Pigment (Hemozoin)</th>
                     <th>Clinical Urgency</th>
                 </tr>
@@ -1965,7 +1984,7 @@ def page_history(detections):
     <p class="text-muted mb-0" style="font-size: 13.5px;">View, filter, and review your previous malaria detection and phase staging analyses.</p>
 </div>
 """, unsafe_allow_html=True)
-    render_detections_table(detections, max_rows=100, key_prefix="hist", title="Complete Analysis History")
+    render_detections_table(detections, per_page=15, key_prefix="hist", title="Complete Analysis History")
 
 
 # ─── Page 5: Statistics (Exact statistics.html Area+Line & Doughnut Charts) ───
@@ -1977,7 +1996,7 @@ def page_statistics(detections):
         st.markdown("""
 <div class="mb-3">
     <h2 class="fw-bold mb-1" style="font-size: 26px; color: #1e293b;">
-        <i class="fas fa-chart-bar text-primary me-2"></i>Statistics & Phase Analytics
+        <i class="fas fa-chart-bar text-primary me-2"></i>Statistics &amp; Phase Analytics
     </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Analyze malaria detection trends, patient volume, and parasite developmental phase distribution.</p>
 </div>
@@ -2080,7 +2099,6 @@ def page_statistics(detections):
     with chart1:
         with st.container(border=True):
             st.markdown("<h5><i class='fas fa-chart-line text-primary me-2'></i>Monthly Detection Trends</h5>", unsafe_allow_html=True)
-            # Match 12-month rolling window from routes.py
             today = datetime.utcnow()
             months_order = []
             month_map = {}
@@ -2153,7 +2171,7 @@ def page_statistics(detections):
     )
 
 
-# ─── Page 6: Documentation (Exact documentation.html Sections) ─────────────────
+# ─── Page 6: Documentation (All 8 Exact Sections from documentation.html) ──────
 def page_documentation():
     render_top_header()
     st.markdown("""
@@ -2163,9 +2181,7 @@ def page_documentation():
     </h2>
     <p class="text-muted mb-0" style="font-size: 13.5px;">Learn how to use MalariaScope Pro effectively.</p>
 </div>
-""", unsafe_allow_html=True)
 
-    st.markdown("""
 <div class="white-card mb-4">
     <h4 class="fw-bold mb-2">Getting Started</h4>
     <p class="text-muted small">Welcome to MalariaScope Pro! This guide will help you understand how to use our AI-powered malaria detection system effectively.</p>
@@ -2178,14 +2194,30 @@ def page_documentation():
 </div>
 
 <div class="white-card mb-4">
-    <h4 class="fw-bold mb-3">Uploading Images & Analysis Process</h4>
+    <h4 class="fw-bold mb-3">Uploading Images</h4>
     <div class="alert alert-info small">
-        <strong>Image Requirements:</strong> Supported formats: PNG, JPG, JPEG, TIFF, BMP · Maximum file size: 5MB · Recommended resolution: 1024x1024+ · Clear, well-focused blood smear images.
+        <h6 class="fw-bold mb-1"><i class="fas fa-info-circle me-2"></i>Image Requirements</h6>
+        <ul class="mb-0">
+            <li>Supported formats: PNG, JPG, JPEG, TIFF</li>
+            <li>Maximum file size: 5MB</li>
+            <li>Recommended resolution: 1024x1024 pixels or higher</li>
+            <li>Clear, well-focused blood smear images</li>
+        </ul>
     </div>
-    <div class="row g-3 mt-1">
-        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">Step 1</span><h6 class="fw-bold">Image Upload</h6><p class="small text-muted mb-0">Upload your blood smear image using drag-and-drop or file browser.</p></div></div>
-        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">Step 2</span><h6 class="fw-bold">AI Analysis</h6><p class="small text-muted mb-0">Our CNN processes the slide to detect malaria parasites and generate Grad-CAM.</p></div></div>
-        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">Step 3</span><h6 class="fw-bold">Results & Staging</h6><p class="small text-muted mb-0">View diagnosis, confidence, parasite phase, and WHO treatment guidance.</p></div></div>
+    <h6 class="fw-bold mt-3">Upload Methods</h6>
+    <ol class="small text-muted mb-0">
+        <li>Drag and drop files directly onto the upload area</li>
+        <li>Click the upload area to browse your files</li>
+        <li>Use the "New Analysis" button from any page</li>
+    </ol>
+</div>
+
+<div class="white-card mb-4">
+    <h4 class="fw-bold mb-3">Analysis Process</h4>
+    <div class="row g-3">
+        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">1</span><h6 class="fw-bold">Image Upload</h6><p class="small text-muted mb-0">Upload your blood smear image using any of the supported methods.</p></div></div>
+        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">2</span><h6 class="fw-bold">AI Analysis</h6><p class="small text-muted mb-0">Our AI model processes the image to detect malaria parasites.</p></div></div>
+        <div class="col-md-4"><div class="p-3 bg-light rounded h-100"><span class="badge bg-primary mb-2">3</span><h6 class="fw-bold">Results</h6><p class="small text-muted mb-0">View detailed results including detection confidence and recommendations.</p></div></div>
     </div>
 </div>
 
@@ -2196,7 +2228,7 @@ def page_documentation():
             <div class="p-3 border rounded h-100">
                 <h6 class="fw-bold text-danger"><i class="fas fa-virus me-2"></i>Parasitized</h6>
                 <p class="small text-muted">Indicates the presence of malaria parasites in the blood sample.</p>
-                <ul class="small text-muted mb-0"><li>Red warning indicator</li><li>Confidence score above 50%</li><li>Requires immediate clinical attention</li></ul>
+                <ul class="small text-muted mb-0"><li>Red warning indicator</li><li>Confidence score above 50%</li><li>Requires immediate attention</li></ul>
             </div>
         </div>
         <div class="col-md-6">
@@ -2209,30 +2241,53 @@ def page_documentation():
     </div>
 </div>
 
+<div class="white-card mb-4">
+    <h4 class="fw-bold mb-2">Managing History</h4>
+    <p class="text-muted small">Keep track of all your analyses and monitor trends over time:</p>
+    <ul class="small text-muted mb-0">
+        <li>View complete analysis history</li>
+        <li>Filter and sort results</li>
+        <li>Export reports for record-keeping</li>
+        <li>Track detection trends and patterns</li>
+    </ul>
+</div>
+
 <div class="alert alert-success mb-4">
-    <h6 class="fw-bold"><i class="fas fa-lightbulb me-2"></i>Best Practices</h6>
+    <h6 class="fw-bold"><i class="fas fa-lightbulb me-2"></i>Tips for Best Results</h6>
     <ul class="small mb-0">
-        <li>Use high-quality microscope images with proper lighting and focus</li>
-        <li>Clean and properly Giemsa-stained thin blood smear slides</li>
-        <li>Keep records of all analyses using CSV / Report export</li>
+        <li>Use high-quality microscope images</li>
+        <li>Ensure proper lighting and focus</li>
+        <li>Clean and properly stained slides</li>
+        <li>Regular system calibration</li>
+        <li>Keep records of all analyses</li>
     </ul>
 </div>
 """, unsafe_allow_html=True)
 
     with st.expander("Troubleshooting — Upload & Analysis Issues", expanded=True):
         st.markdown("""
-- **Upload Issues:** Check file format (PNG, JPG, JPEG, TIFF, BMP) and size (<5MB), ensure stable connection, or try another browser.
-- **Analysis Issues:** Verify slide focus (blur check rejects images with Laplacian variance below threshold), check staining contrast, or adjust blur threshold in **Settings**.
+**Upload Issues:**
+- Check file format and size
+- Ensure stable internet connection
+- Clear browser cache or try a different browser
+
+**Analysis Issues:**
+- Verify image quality and proper Giemsa staining
+- Ensure correct focus (or adjust blur threshold in **Settings**)
+- Try reprocessing the image
 """)
 
-    with st.expander("Frequently Asked Questions (FAQ)", expanded=True):
+    with st.expander("Frequently Asked Questions", expanded=True):
         st.markdown("""
-- **How accurate is the AI detection?** Our CNN model achieves over **97%–98%** accuracy on properly prepared blood smear images. Always verify results with a qualified healthcare professional.
-- **Can I export my analysis results?** Yes—export individual `.txt` clinical reports, Grad-CAM `.png` heatmaps, or full `.csv` / `.json` histories from **Dashboard**, **History**, or **Statistics**.
+**How accurate is the AI detection?**  
+Our AI model achieves over 95% accuracy on properly prepared blood smear images. However, results should always be verified by a qualified healthcare professional.
+
+**Can I export my analysis results?**  
+Yes, you can export individual analysis results (HTML Medical Report) or generate comprehensive CSV reports from the History and Statistics pages.
 """)
 
 
-# ─── Page 7: Settings (Exact settings.html) ───────────────────────────────────
+# ─── Page 7: Settings (Exact settings.html + Photo Upload) ────────────────────
 def page_settings(detections):
     render_top_header()
     st.markdown("""
@@ -2248,15 +2303,23 @@ def page_settings(detections):
     with c1:
         uname = st.session_state.user_name
         urole = st.session_state.user_role
+        avatar_b64 = st.session_state.get("avatar_b64", "")
+        if avatar_b64:
+            avatar_el = f'<img src="data:image/jpeg;base64,{avatar_b64}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;margin:0 auto 1rem auto;display:block;border:3px solid #e5e7eb;" alt="Profile">'
+        else:
+            avatar_el = f'<div style="width:110px;height:110px;border-radius:50%;background:#2563eb;color:#fff;font-size:36px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;">{(uname[:2] or "DK").upper()}</div>'
         st.markdown(f"""
-<div class="white-card text-center">
-    <div style="width:110px;height:110px;border-radius:50%;background:#2563eb;color:#fff;font-size:36px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem auto;">
-        {(uname[:2] or 'DK').upper()}
-    </div>
+<div class="white-card text-center mb-3">
+    {avatar_el}
     <h5 class="fw-bold mb-1">{uname}</h5>
     <p class="text-muted small mb-0">{urole}</p>
 </div>
 """, unsafe_allow_html=True)
+        new_avatar = st.file_uploader("Change Profile Photo", type=["png", "jpg", "jpeg"], key="avatar_uploader")
+        if new_avatar is not None:
+            st.session_state.avatar_b64 = _encode_rgb_thumbnail_b64(Image.open(new_avatar), size=(200, 200))
+            st.success("Profile photo updated!")
+            st.rerun()
 
     with c2:
         with st.form("profile_settings_form"):
@@ -2268,7 +2331,7 @@ def page_settings(detections):
                 st.session_state.user_name = new_name.strip() or "dk"
                 st.session_state.user_email = new_email.strip()
                 st.session_state.user_role = new_role.strip() or "Medical Researcher"
-                st.success("Profile settings updated.")
+                st.success("Your account settings have been updated successfully.")
                 st.rerun()
 
         with st.form("password_settings_form"):
@@ -2282,10 +2345,10 @@ def page_settings(detections):
                 elif new_pw != conf_pw:
                     st.error("New passwords do not match.")
                 else:
-                    st.success("Password updated successfully for this session.")
+                    st.success("Your password has been updated successfully.")
 
         with st.container(border=True):
-            st.subheader("Analysis Quality & Notifications")
+            st.subheader("Notifications & Quality Settings")
             st.session_state.blur_check_enabled = st.toggle("Enable automatic blur detection", value=st.session_state.blur_check_enabled)
             st.session_state.blur_threshold = st.slider("Blur sensitivity threshold (Laplacian variance)", 10.0, 150.0, float(st.session_state.blur_threshold), 5.0)
             st.session_state.notif_email = st.checkbox("Email Notifications", value=st.session_state.notif_email)
@@ -2294,14 +2357,14 @@ def page_settings(detections):
 
         with st.container(border=True):
             st.subheader("Data Management")
-            d1, d2 = st.columns(2)
+            d1, d2, d3 = st.columns(3)
             with d1:
                 export_payload = json.dumps(
                     [{k: v for k, v in d.items() if k not in ("b64", "heatmap_b64")} for d in detections],
                     indent=2,
                 )
                 st.download_button(
-                    "Export All Data (JSON)",
+                    "Export All Data",
                     data=export_payload,
                     file_name=f"malariascope_backup_{datetime.now().strftime('%Y%m%d')}.json",
                     mime="application/json",
@@ -2313,17 +2376,24 @@ def page_settings(detections):
                     st.session_state["active_result"] = None
                     st.success("Reloaded detection records.")
                     st.rerun()
+            with d3:
+                if st.button("Delete Account", use_container_width=True):
+                    st.session_state.logged_in = False
+                    st.rerun()
 
 
-# ─── Login / Sign Up View (After Logout) ──────────────────────────────────────
+# ─── Login / Sign Up View (Exact login.html / signup.html) ────────────────────
 def page_login():
+    logo_b64 = load_static_b64(STATIC_IMG_DIR, "logo.svg")
+    logo_html = f'<img src="data:image/svg+xml;base64,{logo_b64}" alt="Logo" style="width:52px;height:52px;margin-bottom:10px;">' if logo_b64 else '<i class="fas fa-microscope fa-3x text-primary mb-2"></i>'
+
     st.markdown("<div style='max-width:440px;margin:3.5rem auto;'>", unsafe_allow_html=True)
     with st.container(border=True):
         tab_login, tab_signup = st.tabs(["Login", "Sign Up"])
         with tab_login:
-            st.markdown("""
+            st.markdown(f"""
 <div class="text-center mb-3">
-    <i class="fas fa-microscope fa-3x text-primary mb-2"></i>
+    {logo_html}
     <h3 class="fw-bold mb-1">Welcome Back</h3>
     <p class="text-muted small">Sign in to continue to your dashboard</p>
 </div>
@@ -2331,6 +2401,7 @@ def page_login():
             with st.form("login_form"):
                 email = st.text_input("Email Address", value=st.session_state.get("user_email", "researcher@malariascope.org"))
                 password = st.text_input("Password", type="password", value="demo1234")
+                st.checkbox("Remember me", value=True)
                 if st.form_submit_button("Sign In", type="primary", use_container_width=True):
                     if email.strip() and password:
                         st.session_state.user_email = email.strip()
@@ -2338,18 +2409,18 @@ def page_login():
                         st.session_state.current_page = "Dashboard"
                         st.rerun()
                     else:
-                        st.error("Please enter email and password.")
+                        st.error("Email and password are required.")
         with tab_signup:
-            st.markdown("""
+            st.markdown(f"""
 <div class="text-center mb-3">
-    <i class="fas fa-user-plus fa-2x text-primary mb-2"></i>
+    {logo_html}
     <h4 class="fw-bold mb-1">Create Account</h4>
     <p class="text-muted small">Register to start analyzing blood smears</p>
 </div>
 """, unsafe_allow_html=True)
             with st.form("signup_form"):
                 uname = st.text_input("Username", value="dk")
-                email_s = st.text_input("Email", value="researcher@malariascope.org")
+                email_s = st.text_input("Email Address", value="researcher@malariascope.org")
                 pw_s = st.text_input("Password", type="password", value="demo1234")
                 if st.form_submit_button("Create Account", type="primary", use_container_width=True):
                     if uname.strip() and email_s.strip() and pw_s:

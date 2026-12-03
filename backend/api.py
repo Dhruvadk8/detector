@@ -41,8 +41,8 @@ def _get_grad_model(keras_model, layer_name=None):
         target_layer = keras_model.layers[-2].name
 
     sub_model = tf.keras.models.Model(
-        [keras_model.inputs],
-        [keras_model.get_layer(target_layer).output, keras_model.output]
+        inputs=keras_model.inputs,
+        outputs=[keras_model.get_layer(target_layer).output, keras_model.output]
     )
     if keras_model is model and layer_name is None:
         _grad_model = sub_model
